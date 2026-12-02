@@ -2930,10 +2930,7 @@ async function resetFourGapComparisonSection() {
         oldBatchOutput.remove();
     }
 
-    const oldFilteredOutput = getEl("filtered-consecutive-batch-results");
-    if (oldFilteredOutput) {
-        oldFilteredOutput.remove();
-    }
+
 
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
@@ -3008,10 +3005,7 @@ function clearFourGapAnalysisOutput() {
         oldBatchOutput.remove();
     }
 
-    const oldFilteredOutput = getEl("filtered-consecutive-batch-results");
-    if(oldFilteredOutput) {
-        oldFilteredOutput.remove();
-    }
+
 
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
@@ -4006,10 +4000,7 @@ async function runBatchRowAnalysis() {
 
         const output = renderBatchDivisionResults(results);
 
-        const oldFilteredOutput = getEl("filtered-consecutive-batch-results");
-        if(oldFilteredOutput) {
-            oldFilteredOutput.remove();
-        }
+
 
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
@@ -4058,40 +4049,7 @@ async function runBatchRowAnalysis() {
 }
 
 
-/*
- * Ardışıklık filtresi:
- * Bölme sonucunun tam sayı kısmındaki ilk 4 üç haneli grupta (1., 2., 3., 4. sütunlar):
- * - Her dört grubun da geçerli 3 haneli tam sayı olması gerekir.
- * - İkinci sütundan dördüncü sütuna kadar her adımda +1 artan ardışık sıra izlemelidir:
- *   col3 === col2 + 1 && col4 === col3 + 1
- * - Birinci sütun ise +1 artan ardışık sıraya dahil olmamalıdır:
- *   col2 !== col1 + 1
- */
-function hasConsecutiveTwoToFourWithoutFirst(average) {
-    if (average === null || average === undefined) {
-        return false;
-    }
 
-    const groups = getDivisionIntegerGroups(average);
-    if (groups.length < 4) {
-        return false;
-    }
-
-    const firstFour = groups.slice(0, 4);
-    if (!firstFour.every(g => /^\d{3}$/.test(g))) {
-        return false;
-    }
-
-    const col1 = Number(firstFour[0]);
-    const col2 = Number(firstFour[1]);
-    const col3 = Number(firstFour[2]);
-    const col4 = Number(firstFour[3]);
-
-    const twoToFourConsecutive = (col3 === col2 + 1) && (col4 === col3 + 1);
-    const firstNotConsecutive = (col2 !== col1 + 1);
-
-    return twoToFourConsecutive && firstNotConsecutive;
-}
 
 function createBatchDivisionItemElement(result) {
     const item = document.createElement("div");
@@ -4130,50 +4088,7 @@ function createBatchDivisionItemElement(result) {
     return item;
 }
 
-function renderFilteredConsecutiveBatchResults(results) {
-    const wrapper = document.createElement("div");
-    wrapper.id = "filtered-consecutive-batch-results";
-    wrapper.className = "batch-division-results";
-    wrapper.style.marginTop = "22px";
-    wrapper.style.padding = "14px";
-    wrapper.style.background = "#eaf3ff";
-    wrapper.style.border = "1px solid #90caf9";
-    wrapper.style.borderRadius = "10px";
 
-    const heading = document.createElement("div");
-    heading.className = "four-gap-average-title";
-    heading.textContent = "Ardışık Kurala Uyan Gri Sıra Numarası Sonuçları (2-3-4. Sütunlar +1 Ardışık, 1. Sütun Hariç)";
-    wrapper.appendChild(heading);
-
-    const desc = document.createElement("p");
-    desc.className = "fifth-gap-description";
-    desc.textContent =
-        "Bölme sonucunun 1. sütunu +1 ardışık sıraya uymayıp, 2. sütundan 4. sütuna kadar her adımda +1 artan ardışık sıra izleyen gri sıra numarası bölüm kutuları aşağıda ayrı olarak listelenir.";
-    wrapper.appendChild(desc);
-
-    const safeResults = Array.isArray(results) ? results : [];
-    const filtered = safeResults.filter(r => hasConsecutiveTwoToFourWithoutFirst(r.average));
-
-    const countBadge = document.createElement("div");
-    countBadge.className = "four-gap-count";
-    countBadge.textContent = `Kurala uyan bölüm kutusu sayısı: ${filtered.length}`;
-    wrapper.appendChild(countBadge);
-
-    if (filtered.length === 0) {
-        const empty = document.createElement("p");
-        empty.className = "four-gap-empty";
-        empty.textContent =
-            "Toplu hesaplama sonuçları arasında 1. sütunu hariç olup 2. sütundan 4. sütuna kadar +1 artan ardışık sıra izleyen gri sıra numarası sonucu bulunamadı.";
-        wrapper.appendChild(empty);
-        return wrapper;
-    }
-
-    filtered.forEach(result => {
-        wrapper.appendChild(createBatchDivisionItemElement(result));
-    });
-
-    return wrapper;
-}
 
 function renderBatchDivisionResults(results) {
     const fragment = document.createDocumentFragment();
@@ -4198,7 +4113,6 @@ function renderBatchDivisionResults(results) {
     });
 
     fragment.appendChild(output);
-    fragment.appendChild(renderFilteredConsecutiveBatchResults(results));
     fragment.appendChild(renderBatchParityResults(results, "odd"));
     fragment.appendChild(renderBatchParityResults(results, "even"));
 
