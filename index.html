@@ -513,52 +513,43 @@
     .batch-red-avg-line{
         display:flex;
         align-items:flex-start;
-        justify-content:space-between;
+        justify-content:flex-start;
         flex-wrap:nowrap;
         width:100%;
         white-space:nowrap;
-        overflow:hidden;
-        gap:3px;
+        overflow:visible;
+        gap:0;
         box-sizing:border-box;
     }
     .batch-red-avg-col{
         display:flex;
         flex-direction:column;
         align-items:center;
-        flex:1 1 0;
+        flex-shrink:0;
+        width:60px;
         min-width:0;
-        padding:4px 1px;
+        margin-left:-5px;
+        margin-right:1px;
+        padding:3px 1px;
         background:#fff;
         border:1px solid #f5c6cb;
         border-radius:6px;
         box-sizing:border-box;
     }
-    .batch-red-avg-col .division-transfer-group{
-        min-width:0;
-        width:100%;
-    }
-    .batch-red-avg-col .ball-order,
-    .batch-red-avg-col .ball-index{
-        width:100%;
-    }
-    .batch-red-avg-col .division-transferred-status{
-        max-width:100%;
-        font-size:9.5px;
-        letter-spacing:-0.02em;
+    .batch-red-avg-col:last-child{
+        margin-right:-5px;
     }
     .batch-red-avg-listname{
         font-size:10px;
         font-weight:bold;
         color:#1976d2;
         width:100%;
-        max-width:100%;
+        max-width:56px;
         overflow:hidden;
         text-overflow:ellipsis;
         white-space:nowrap;
         margin-bottom:2px;
         text-align:center;
-        padding:0 2px;
-        box-sizing:border-box;
     }
 
     .batch-division-heading{
