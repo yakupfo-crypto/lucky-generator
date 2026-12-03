@@ -497,24 +497,19 @@
         padding-top:10px;
         border-top:1px dashed #90caf9;
         display:flex;
-        flex-direction:column;
-        gap:12px;
-    }
-    .four-lists-horizontal-row{
-        display:flex;
         flex-direction:row;
         flex-wrap:wrap;
         align-items:flex-start;
         justify-content:flex-start;
         gap:12px;
+    }
+    .four-lists-balls-container > .parity-result-number{
         width:100%;
     }
     .four-list-ball-row-block{
         display:flex;
         flex-direction:column;
         align-items:center;
-        min-width:74px;
-        flex:0 0 auto;
     }
     .four-list-ball-row-title{
         font-size:12px;
@@ -4310,32 +4305,25 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
     container.appendChild(calcSummary);
 
-    const horizontalRow = document.createElement("div");
-    horizontalRow.className = "four-lists-horizontal-row";
-
     redCalc.fourListsMatches.forEach((listEntry, listIdx) => {
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
 
         const listTitle = document.createElement("div");
         listTitle.className = "four-list-ball-row-title";
-        listTitle.style.textAlign = "center";
         listTitle.textContent = `${listIdx + 1}. Liste (${listEntry.groupName}):`;
         listBlock.appendChild(listTitle);
 
         const ballsLine = document.createElement("div");
         ballsLine.className = "four-list-ball-row-line";
-        ballsLine.style.justifyContent = "center";
 
         (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
             ballsLine.appendChild(createTransferredBallDisplay(match, rowNumber));
         });
 
         listBlock.appendChild(ballsLine);
-        horizontalRow.appendChild(listBlock);
+        container.appendChild(listBlock);
     });
-
-    container.appendChild(horizontalRow);
 
     return container;
 }
