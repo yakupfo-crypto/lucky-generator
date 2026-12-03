@@ -497,11 +497,12 @@
         padding-top:10px;
         border-top:1px dashed #90caf9;
         display:flex;
-        flex-direction:row;
-        flex-wrap:wrap;
-        align-items:flex-start;
+        flex-direction:column;
+        align-items:stretch;
         justify-content:flex-start;
-        gap:12px;
+        gap:10px;
+        width:100%;
+        box-sizing:border-box;
     }
     .four-lists-balls-container > .parity-result-number{
         width:100%;
@@ -509,13 +510,17 @@
     .four-list-ball-row-block{
         display:flex;
         flex-direction:column;
-        align-items:center;
+        align-items:stretch;
+        width:100%;
+        box-sizing:border-box;
+        padding:0 5px;
     }
     .four-list-ball-row-title{
         font-size:12px;
         font-weight:bold;
         color:#1976d2;
         margin-bottom:4px;
+        text-align:left;
         overflow-wrap:anywhere;
     }
     .four-list-ball-row-line{
@@ -524,9 +529,13 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:flex-start;
-        gap:8px;
         width:100%;
-        overflow-x:auto;
+        box-sizing:border-box;
+        font-family:monospace;
+        font-weight:bold;
+        line-height:1.5;
+        letter-spacing:-0.04em;
+        overflow:visible;
     }
 
 </style>
@@ -4289,7 +4298,7 @@ async function runBatchRowAnalysis() {
 
 
 
-function renderFourListsRedCalcSection(redCalc, rowNumber) {
+function renderFourListsRedCalcSection(redCalc, rowNumber, topAverage = null) {
     const container = document.createElement("div");
     container.className = "four-lists-balls-container";
 
@@ -4305,6 +4314,15 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
     container.appendChild(calcSummary);
 
+    const refResult = String(topAverage !== null && topAverage !== undefined ? topAverage : redCalc.redAverage);
+    const refParts = refResult.split(".");
+    const refIntegerPart = refParts[0] || "0";
+    const refGroups = refIntegerPart.match(/.{1,3}/g) || [];
+    const characterCount = refResult.length + Math.max(0, refGroups.length - 1);
+    const availableWidth = Math.max(20, window.innerWidth - 70);
+    const calculatedFontSize = availableWidth / Math.max(1, characterCount * 0.62);
+    const fontSize = Math.max(1, Math.min(18, calculatedFontSize));
+
     redCalc.fourListsMatches.forEach((listEntry, listIdx) => {
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
@@ -4316,9 +4334,34 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
 
         const ballsLine = document.createElement("div");
         ballsLine.className = "four-list-ball-row-line";
+        ballsLine.style.fontSize = fontSize + "px";
 
-        (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
-            ballsLine.appendChild(createTransferredBallDisplay(match, rowNumber));
+        const matches = Array.isArray(listEntry.matches) ? listEntry.matches : [];
+        matches.forEach((match, index) => {
+            if(index > 0) {
+                const separator = document.createElement("span");
+                separator.className = "division-digit-separator";
+                separator.style.visibility = "hidden";
+                separator.style.paddingTop = "0";
+                separator.textContent = "-";
+                ballsLine.appendChild(separator);
+            }
+
+            const groupElement = document.createElement("span");
+            groupElement.className = "division-digit-group";
+
+            const phantomDigits = document.createElement("span");
+            phantomDigits.className = "division-digit-value";
+            phantomDigits.style.height = "0";
+            phantomDigits.style.overflow = "hidden";
+            phantomDigits.style.visibility = "hidden";
+            phantomDigits.textContent = refGroups[index] || String(match?.targetNumber || "000");
+
+            const ballDisplay = createTransferredBallDisplay(match, rowNumber);
+            ballDisplay.style.marginTop = "0";
+
+            groupElement.append(phantomDigits, ballDisplay);
+            ballsLine.appendChild(groupElement);
         });
 
         listBlock.appendChild(ballsLine);
@@ -4363,7 +4406,7 @@ function createBatchDivisionItemElement(result) {
 
         if(result.generalRedCalc && result.generalRedCalc.redAverage) {
             item.appendChild(
-                renderFourListsRedCalcSection(result.generalRedCalc, result.rowNumber)
+                renderFourListsRedCalcSection(result.generalRedCalc, result.rowNumber, result.average)
             );
         }
     }
@@ -4458,7 +4501,7 @@ function createBatchParityItemElement(result, parityType) {
         const subRedCalc = isOdd ? result.oddRedCalc : result.evenRedCalc;
         if(subRedCalc && subRedCalc.redAverage) {
             item.appendChild(
-                renderFourListsRedCalcSection(subRedCalc, result.rowNumber)
+                renderFourListsRedCalcSection(subRedCalc, result.rowNumber, subAverage)
             );
         }
     }
