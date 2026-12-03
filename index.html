@@ -519,7 +519,7 @@
         white-space:nowrap;
         overflow:visible;
         gap:0;
-        margin-left:0;
+        margin-left:-6px;
         box-sizing:border-box;
     }
     .batch-red-avg-col{
@@ -529,9 +529,9 @@
         flex-shrink:0;
         flex:0 0 auto;
         min-width:38px;
-        margin-left:0;
-        margin-right:0;
-        padding:0;
+        margin-left:-1px;
+        margin-right:-1px;
+        padding:4px 0;
         background:transparent;
         border:none;
         border-radius:0;
@@ -4679,7 +4679,6 @@ function createDivisionResultDisplay(
         const ballsLine = document.createElement("div");
         ballsLine.className = "batch-red-avg-line";
 
-        const cols = [];
         redAvgData.listMatches.forEach((m, idx) => {
             const col = document.createElement("div");
             col.className = "batch-red-avg-col";
@@ -4692,38 +4691,10 @@ function createDivisionResultDisplay(
 
             col.appendChild(createTransferredBallDisplay(m, rowNumber));
             ballsLine.appendChild(col);
-            cols.push(col);
         });
 
         subBox.appendChild(ballsLine);
         wrapper.appendChild(subBox);
-
-        const syncRedAvgAlignment = () => {
-            const topGroups = line.querySelectorAll(".division-digit-group");
-            const lineRect = ballsLine.getBoundingClientRect();
-            if (!topGroups.length || !lineRect.width) return;
-
-            let cursorX = lineRect.left;
-            cols.forEach((col, idx) => {
-                const topGroup = topGroups[idx];
-                if (!topGroup) return;
-                col.style.marginLeft = "0px";
-                col.style.marginRight = "0px";
-                const topRect = topGroup.getBoundingClientRect();
-                const colRect = col.getBoundingClientRect();
-                const topCenter = topRect.left + topRect.width / 2;
-                const desiredLeft = topCenter - colRect.width / 2;
-                const offset = desiredLeft - cursorX;
-                col.style.marginLeft = offset + "px";
-                cursorX += offset + colRect.width;
-            });
-        };
-
-        requestAnimationFrame(() => {
-            syncRedAvgAlignment();
-            setTimeout(syncRedAvgAlignment, 50);
-        });
-        window.addEventListener("resize", syncRedAvgAlignment);
     }
 
     return wrapper;
