@@ -527,6 +527,7 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
+        min-width:0;
         padding:4px 0;
         background:transparent;
         border:none;
@@ -2267,10 +2268,6 @@ window.onload = async () => {
         queueFourGapStateSave();
     });
 
-    window.addEventListener("resize", () => {
-        alignAllBatchRedAvgColumns();
-    });
-
     window.addEventListener("storage", (event) => {
         if (event.key === FOUR_GAP_STORAGE_KEY && event.newValue) {
             try {
@@ -2938,9 +2935,6 @@ async function renderMySetsList(reqId) {
     }
 
     view.appendChild(container);
-    requestAnimationFrame(() => {
-        alignAllBatchRedAvgColumns();
-    });
 
     getEl("btn-export-backup").addEventListener(
         "click",
@@ -4378,10 +4372,6 @@ async function runBatchRowAnalysis() {
             status.textContent = statusMsg;
         }
 
-        requestAnimationFrame(() => {
-            alignAllBatchRedAvgColumns();
-        });
-
         const scrollTarget = getEl("batch-division-results");
         if(scrollTarget) {
             scrollTarget.scrollIntoView({
@@ -4467,10 +4457,6 @@ function renderBatchDivisionResults(results) {
     fragment.appendChild(output);
     fragment.appendChild(renderBatchParityResults(results, "odd"));
     fragment.appendChild(renderBatchParityResults(results, "even"));
-
-    requestAnimationFrame(() => {
-        alignAllBatchRedAvgColumns();
-    });
 
     return fragment;
 }
@@ -4575,44 +4561,6 @@ function renderBatchParityResults(results, parityType) {
     });
 
     return wrapper;
-}
-
-function alignAllBatchRedAvgColumns() {
-    document.querySelectorAll(".division-result-card").forEach(card => {
-        const topLine = card.querySelector(".division-result-line");
-        const bottomLine = card.querySelector(".batch-red-avg-line");
-        if (!topLine || !bottomLine) return;
-
-        const topGroups = Array.from(topLine.querySelectorAll(".division-digit-group")).slice(0, 4);
-        const bottomCols = Array.from(bottomLine.querySelectorAll(".batch-red-avg-col"));
-        if (topGroups.length === 0 || bottomCols.length === 0) return;
-
-        const bottomLineRect = bottomLine.getBoundingClientRect();
-        if (bottomLineRect.width === 0) return;
-
-        bottomCols.forEach((col, idx) => {
-            const targetGroup = topGroups[idx];
-            if (!targetGroup) return;
-
-            const topRect = targetGroup.getBoundingClientRect();
-            const topCenterX = topRect.left + topRect.width / 2;
-
-            col.style.position = "absolute";
-            col.style.top = "0px";
-            col.style.marginLeft = "0px";
-            col.style.marginRight = "0px";
-            col.style.width = topRect.width + "px";
-            col.style.left = (topCenterX - bottomLineRect.left - topRect.width / 2) + "px";
-        });
-
-        let maxColHeight = 0;
-        bottomCols.forEach(col => {
-            maxColHeight = Math.max(maxColHeight, col.offsetHeight);
-        });
-        if (maxColHeight > 0) {
-            bottomLine.style.minHeight = maxColHeight + "px";
-        }
-    });
 }
 
 /* Bölme sonucunu gruplar, sıra numaraları ve beşinci listeden aktarılan balonlarla gösterir. */
@@ -4744,6 +4692,48 @@ function createDivisionResultDisplay(
 
         subBox.appendChild(ballsLine);
         wrapper.appendChild(subBox);
+
+        const syncRedAvgColumnsAlignment = () => {
+            if (!wrapper.isConnected) return;
+            const topGroups = line.querySelectorAll(".division-digit-group");
+            const bottomCols = ballsLine.querySelectorAll(".batch-red-avg-col");
+            const count = Math.min(4, topGroups.length, bottomCols.length);
+            if (count === 0) return;
+
+            const lineRect = ballsLine.getBoundingClientRect();
+            if (!lineRect || lineRect.width <= 0) return;
+
+            ballsLine.style.display = "block";
+            let maxHeight = 0;
+
+            for (let i = 0; i < count; i++) {
+                const topEl = topGroups[i];
+                const colEl = bottomCols[i];
+                const topRect = topEl.getBoundingClientRect();
+                const topCenter = topRect.left + topRect.width / 2;
+                const colWidth = Math.max(topRect.width, 42);
+
+                colEl.style.position = "absolute";
+                colEl.style.top = "0px";
+                colEl.style.width = colWidth + "px";
+                colEl.style.left = (topCenter - lineRect.left - colWidth / 2) + "px";
+                colEl.style.marginLeft = "0px";
+                colEl.style.marginRight = "0px";
+
+                const h = colEl.offsetHeight;
+                if (h > maxHeight) maxHeight = h;
+            }
+
+            if (maxHeight > 0) {
+                ballsLine.style.height = maxHeight + "px";
+            }
+        };
+
+        requestAnimationFrame(() => {
+            syncRedAvgColumnsAlignment();
+            setTimeout(syncRedAvgColumnsAlignment, 60);
+        });
+        window.addEventListener("resize", syncRedAvgColumnsAlignment);
     }
 
     return wrapper;
