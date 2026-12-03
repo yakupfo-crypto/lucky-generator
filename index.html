@@ -490,7 +490,7 @@
         width:100%;
         box-sizing:border-box;
         margin-top:12px;
-        padding:12px 6px;
+        padding:12px 2px 12px 2px;
         background:#fff9f9;
         border:1px solid #ef9a9a;
         border-radius:8px;
@@ -501,6 +501,7 @@
         font-weight:bold;
         font-size:13px;
         margin-bottom:6px;
+        padding:0 6px;
     }
     .batch-red-avg-formula{
         font-family:monospace;
@@ -508,6 +509,7 @@
         font-weight:bold;
         color:#333;
         margin-bottom:10px;
+        padding:0 6px;
         overflow-wrap:anywhere;
     }
     .batch-red-avg-line{
@@ -519,7 +521,8 @@
         white-space:nowrap;
         overflow:visible;
         gap:0;
-        margin-left:-9px;
+        margin-left:-2px;
+        padding-left:0;
         box-sizing:border-box;
     }
     .batch-red-avg-col{
@@ -528,14 +531,27 @@
         align-items:center;
         flex-shrink:0;
         flex:0 0 auto;
-        min-width:44px;
-        margin-left:-1px;
-        margin-right:-1px;
-        padding:4px 0;
+        min-width:38px;
+        width:auto;
+        margin-left:0;
+        margin-right:2px;
+        padding:2px 0;
         background:transparent;
         border:none;
         border-radius:0;
         box-sizing:border-box;
+    }
+    .batch-red-avg-col:first-child{
+        margin-left:0;
+    }
+    .batch-red-avg-col .division-transfer-group{
+        min-width:38px;
+        width:38px;
+    }
+    .batch-red-avg-col .division-transferred-status{
+        max-width:44px;
+        font-size:9px;
+        letter-spacing:-0.02em;
     }
     .batch-red-avg-listname{
         font-size:10px;
