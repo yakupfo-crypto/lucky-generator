@@ -506,24 +506,37 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:flex-start;
-        gap:10px;
+        gap:0;
         width:100%;
-        overflow-x:auto;
+        padding-left:6px;
+        box-sizing:border-box;
+        overflow:visible;
     }
     .four-list-ball-row-block{
         display:flex;
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        min-width:66px;
+        width:44px;
+        min-width:44px;
+        max-width:44px;
+        margin-left:-5px;
+        margin-right:-5px;
+        position:relative;
+    }
+    .four-list-ball-row-block + .four-list-ball-row-block{
+        margin-left:calc(-5px + 0.56em - 8px);
     }
     .four-list-ball-row-title{
-        font-size:12px;
+        font-size:10px;
         font-weight:bold;
         color:#1976d2;
         margin-bottom:4px;
         text-align:center;
         white-space:nowrap;
+        overflow:visible;
+        width:auto;
+        line-height:1.2;
     }
     .four-list-ball-row-line{
         display:flex;
@@ -531,7 +544,7 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:center;
-        gap:6px;
+        gap:0;
     }
 
 </style>
@@ -4294,6 +4307,44 @@ async function runBatchRowAnalysis() {
 
 
 
+function syncRedCalcRowAlignment(rootEl) {
+    const scope = rootEl || document;
+    const items = scope.querySelectorAll(".batch-division-item");
+    items.forEach(item => {
+        const topLine = item.querySelector(".division-result-line");
+        const bottomRow = item.querySelector(".four-lists-horizontal-row");
+        if (!topLine || !bottomRow) return;
+
+        const topGroups = Array.from(topLine.querySelectorAll(".division-digit-group")).slice(0, 4);
+        const bottomBlocks = Array.from(bottomRow.querySelectorAll(".four-list-ball-row-block"));
+        if (topGroups.length === 0 || bottomBlocks.length === 0) return;
+
+        const rowRect = bottomRow.getBoundingClientRect();
+        if (!rowRect.width) return;
+
+        bottomBlocks.forEach((block, idx) => {
+            const topGroup = topGroups[idx];
+            if (!topGroup) return;
+
+            block.style.marginLeft = "0px";
+            block.style.marginRight = "0px";
+
+            const topRect = topGroup.getBoundingClientRect();
+            const blockRect = block.getBoundingClientRect();
+            const topCenter = topRect.left + topRect.width / 2;
+            const blockCenter = blockRect.left + blockRect.width / 2;
+            const delta = topCenter - blockCenter;
+
+            block.style.marginLeft = `${delta}px`;
+        });
+    });
+}
+
+if (typeof window !== "undefined" && !window.__redCalcAlignResizeBound) {
+    window.__redCalcAlignResizeBound = true;
+    window.addEventListener("resize", () => syncRedCalcRowAlignment(document));
+}
+
 function renderFourListsRedCalcSection(redCalc, rowNumber) {
     const container = document.createElement("div");
     container.className = "four-lists-balls-container";
@@ -4334,6 +4385,15 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     });
 
     container.appendChild(horizontalRow);
+
+    requestAnimationFrame(() => {
+        const parentItem = container.closest(".batch-division-item");
+        if (parentItem) {
+            syncRedCalcRowAlignment(parentItem.parentElement || document);
+        } else {
+            syncRedCalcRowAlignment(document);
+        }
+    });
 
     return container;
 }
