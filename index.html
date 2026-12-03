@@ -490,7 +490,7 @@
         width:100%;
         box-sizing:border-box;
         margin-top:12px;
-        padding:12px 0;
+        padding:12px 6px;
         background:#fff9f9;
         border:1px solid #ef9a9a;
         border-radius:8px;
@@ -501,7 +501,6 @@
         font-weight:bold;
         font-size:13px;
         margin-bottom:6px;
-        padding:0 6px;
     }
     .batch-red-avg-formula{
         font-family:monospace;
@@ -509,7 +508,6 @@
         font-weight:bold;
         color:#333;
         margin-bottom:10px;
-        padding:0 6px;
         overflow-wrap:anywhere;
     }
     .batch-red-avg-line{
@@ -521,11 +519,7 @@
         white-space:nowrap;
         overflow:visible;
         gap:0;
-        margin-left:-1px;
-        font-family:monospace;
-        font-weight:bold;
-        line-height:1.5;
-        letter-spacing:-0.04em;
+        margin-left:0;
         box-sizing:border-box;
     }
     .batch-red-avg-col{
@@ -533,19 +527,15 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        margin-left:-5px;
-        margin-right:-5px;
+        flex:0 0 auto;
+        min-width:38px;
+        margin-left:0;
+        margin-right:0;
         padding:0;
         background:transparent;
         border:none;
         border-radius:0;
         box-sizing:border-box;
-    }
-    .batch-red-avg-sep{
-        visibility:hidden;
-        flex-shrink:0;
-        margin-left:-4px;
-        margin-right:-4px;
     }
     .batch-red-avg-listname{
         font-size:10px;
@@ -4688,16 +4678,9 @@ function createDivisionResultDisplay(
 
         const ballsLine = document.createElement("div");
         ballsLine.className = "batch-red-avg-line";
-        ballsLine.style.fontSize = fontSize + "px";
 
+        const cols = [];
         redAvgData.listMatches.forEach((m, idx) => {
-            if (idx > 0) {
-                const sep = document.createElement("span");
-                sep.className = "batch-red-avg-sep";
-                sep.textContent = "-";
-                ballsLine.appendChild(sep);
-            }
-
             const col = document.createElement("div");
             col.className = "batch-red-avg-col";
 
@@ -4709,10 +4692,38 @@ function createDivisionResultDisplay(
 
             col.appendChild(createTransferredBallDisplay(m, rowNumber));
             ballsLine.appendChild(col);
+            cols.push(col);
         });
 
         subBox.appendChild(ballsLine);
         wrapper.appendChild(subBox);
+
+        const syncRedAvgAlignment = () => {
+            const topGroups = line.querySelectorAll(".division-digit-group");
+            const lineRect = ballsLine.getBoundingClientRect();
+            if (!topGroups.length || !lineRect.width) return;
+
+            let cursorX = lineRect.left;
+            cols.forEach((col, idx) => {
+                const topGroup = topGroups[idx];
+                if (!topGroup) return;
+                col.style.marginLeft = "0px";
+                col.style.marginRight = "0px";
+                const topRect = topGroup.getBoundingClientRect();
+                const colRect = col.getBoundingClientRect();
+                const topCenter = topRect.left + topRect.width / 2;
+                const desiredLeft = topCenter - colRect.width / 2;
+                const offset = desiredLeft - cursorX;
+                col.style.marginLeft = offset + "px";
+                cursorX += offset + colRect.width;
+            });
+        };
+
+        requestAnimationFrame(() => {
+            syncRedAvgAlignment();
+            setTimeout(syncRedAvgAlignment, 50);
+        });
+        window.addEventListener("resize", syncRedAvgAlignment);
     }
 
     return wrapper;
