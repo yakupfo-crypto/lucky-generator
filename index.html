@@ -435,13 +435,7 @@
         margin-bottom:14px;
         overflow:hidden;
     }
-    .batch-division-heading{
-        color:#1976d2;
-        font-weight:bold;
-        font-size:16px;
-        margin-bottom:8px;
-        overflow-wrap:anywhere;
-    }
+
     .four-gap-order-box{
         margin-top:12px;
         padding:10px;
@@ -450,11 +444,10 @@
         border-radius:8px;
     }
     .four-gap-order-title{
-        display:block;
-        color:#1976d2;
+        font-size:13px;
         font-weight:bold;
-        font-size:14px;
-        margin-bottom:6px;
+        color:#1976d2;
+        margin-bottom:8px;
     }
     .four-gap-order-item{
         display:flex;
@@ -462,83 +455,101 @@
         justify-content:space-between;
         gap:8px;
         padding:6px 8px;
-        margin-top:6px;
         background:#fff;
-        border:1px solid #d0e3f7;
+        border:1px solid #dce8f8;
         border-radius:6px;
+        margin-bottom:6px;
+    }
+    .four-gap-order-item:last-child{
+        margin-bottom:0;
     }
     .four-gap-order-label{
-        flex:1;
-        min-width:0;
         font-size:13px;
         font-weight:bold;
         color:#333;
         overflow-wrap:anywhere;
+        flex:1;
     }
     .four-gap-order-btns{
         display:flex;
         gap:4px;
         flex-shrink:0;
     }
-    .four-gap-order-btn{
-        width:32px;
-        height:30px;
-        padding:0;
+    .four-gap-order-btns button{
+        width:auto;
         margin:0;
-        font-size:14px;
-        font-weight:bold;
+        padding:4px 9px;
+        font-size:13px;
         background:#1976d2;
-        color:#fff;
-        border-radius:5px;
     }
-    .four-gap-order-btn:disabled{
+    .four-gap-order-btns button:disabled{
         background:#ccc;
         cursor:not-allowed;
     }
-    .four-lists-red-avg-box{
+    .batch-red-avg-box{
+        width:100%;
+        box-sizing:border-box;
         margin-top:12px;
-        padding:10px 6px;
-        background:#f9fcff;
-        border:1px solid #90caf9;
+        padding:12px 6px;
+        background:#fff9f9;
+        border:1px solid #ef9a9a;
         border-radius:8px;
+        overflow:hidden;
     }
-    .four-lists-red-avg-title{
-        color:#1976d2;
+    .batch-red-avg-title{
+        color:#d32f2f;
         font-weight:bold;
-        font-size:14px;
+        font-size:13px;
         margin-bottom:6px;
     }
-    .four-lists-red-avg-formula{
+    .batch-red-avg-formula{
         font-family:monospace;
         font-size:13px;
         font-weight:bold;
-        color:#222;
+        color:#333;
         margin-bottom:10px;
         overflow-wrap:anywhere;
     }
-    .four-lists-red-avg-row{
+    .batch-red-avg-line{
         display:flex;
         align-items:flex-start;
         justify-content:flex-start;
-        flex-wrap:wrap;
-        gap:12px;
-        margin-top:6px;
+        flex-wrap:nowrap;
+        width:100%;
+        white-space:nowrap;
+        overflow-x:auto;
+        gap:4px;
+        box-sizing:border-box;
     }
-    .four-lists-red-avg-col{
+    .batch-red-avg-col{
         display:flex;
         flex-direction:column;
         align-items:center;
-        min-width:58px;
+        flex-shrink:0;
+        min-width:68px;
+        padding:4px 2px;
+        background:#fff;
+        border:1px solid #f5c6cb;
+        border-radius:6px;
     }
-    .four-lists-red-avg-listname{
-        font-size:11px;
+    .batch-red-avg-listname{
+        font-size:10px;
         font-weight:bold;
         color:#1976d2;
-        text-align:center;
-        margin-bottom:4px;
         max-width:74px;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+        margin-bottom:2px;
+        text-align:center;
+    }
+
+    .batch-division-heading{
+        color:#1976d2;
+        font-weight:bold;
+        font-size:16px;
+        margin-bottom:8px;
         overflow-wrap:anywhere;
-        line-height:1.25;
     }
 
 </style>
@@ -683,6 +694,7 @@ let panelSelectionLimits = null;
 let panelBaseVersion = null;
 
 let selectedFourGapGroupIds = new Set();
+let orderedFourGapGroupIds = [];
 let selectedFifthGapGroupId = "";
 let fourGapRowNumberValue = "1";
 let fourGapBatchRowNumbersValue = "";
@@ -696,8 +708,17 @@ const FOUR_GAP_DRAFT_ID = "fourGapComparisonState";
 const FOUR_GAP_STORAGE_KEY = "luckyGenerator_fourGapComparisonState_v1";
 
 function serializeFourGapState() {
+    const orderedIds = orderedFourGapGroupIds
+        .map(String)
+        .filter(id => selectedFourGapGroupIds.has(id));
+    [...selectedFourGapGroupIds].map(String).forEach(id => {
+        if (!orderedIds.includes(id)) orderedIds.push(id);
+    });
+    orderedFourGapGroupIds = orderedIds;
+
     return {
-        selectedFourGapGroupIds: [...selectedFourGapGroupIds].map(String),
+        selectedFourGapGroupIds: orderedIds,
+        orderedFourGapGroupIds: orderedIds,
         selectedFifthGapGroupId: String(selectedFifthGapGroupId || ""),
         rowNumberValue: String(fourGapRowNumberValue || "1"),
         batchRowNumbersValue: String(fourGapBatchRowNumbersValue || ""),
@@ -713,11 +734,13 @@ function applySerializedFourGapState(rawState) {
         return;
     }
 
-    selectedFourGapGroupIds = new Set(
-        Array.isArray(rawState.selectedFourGapGroupIds)
+    const restoredIds = Array.isArray(rawState.orderedFourGapGroupIds)
+        ? rawState.orderedFourGapGroupIds.map(String).slice(0, 4)
+        : (Array.isArray(rawState.selectedFourGapGroupIds)
             ? rawState.selectedFourGapGroupIds.map(String).slice(0, 4)
-            : []
-    );
+            : []);
+    selectedFourGapGroupIds = new Set(restoredIds);
+    orderedFourGapGroupIds = [...selectedFourGapGroupIds];
 
     selectedFifthGapGroupId = rawState.selectedFifthGapGroupId
         ? String(rawState.selectedFifthGapGroupId)
@@ -2820,6 +2843,12 @@ async function renderMySetsList(reqId) {
         [...selectedFourGapGroupIds]
             .filter(id => existingIds.has(String(id)))
     );
+    orderedFourGapGroupIds = orderedFourGapGroupIds
+        .map(String)
+        .filter(id => selectedFourGapGroupIds.has(id));
+    [...selectedFourGapGroupIds].map(String).forEach(id => {
+        if (!orderedFourGapGroupIds.includes(id)) orderedFourGapGroupIds.push(id);
+    });
 
     if(
         selectedFifthGapGroupId &&
@@ -3013,6 +3042,7 @@ async function resetFourGapComparisonSection() {
     }
 
     selectedFourGapGroupIds.clear();
+    orderedFourGapGroupIds = [];
     selectedFifthGapGroupId = "";
     fourGapRowNumberValue = "1";
     fourGapBatchRowNumbersValue = "";
@@ -3060,6 +3090,11 @@ async function resetFourGapComparisonSection() {
             });
         }
 
+        const orderBox = getEl("four-gap-order-box");
+        if (orderBox) {
+            orderBox.innerHTML = '<div class="four-gap-order-title">Seçilen Listelerin Soldan Sağa Dizilim Sırası (Yukarı / Aşağı ile Sırala):</div><small style="color:#666;">Yukarıdan liste seçtikçe sıralama listesi burada görünür.</small>';
+        }
+
         const rowNumberInput = getEl("four-gap-row-number");
         if (rowNumberInput) {
             rowNumberInput.value = "1";
@@ -3075,7 +3110,6 @@ async function resetFourGapComparisonSection() {
             batchStatus.textContent = "";
         }
 
-        renderFourGapOrderList(selectionCard);
         updateFourGapCheckboxStates(selectionCard);
     }
 
@@ -3194,9 +3228,13 @@ function createFourGapSelectionCard(groups) {
                 }
 
                 selectedFourGapGroupIds.add(id);
+                if (!orderedFourGapGroupIds.includes(id)) {
+                    orderedFourGapGroupIds.push(id);
+                }
 
             } else {
                 selectedFourGapGroupIds.delete(id);
+                orderedFourGapGroupIds = orderedFourGapGroupIds.filter(item => item !== id);
             }
 
             count.textContent =
@@ -3204,7 +3242,7 @@ function createFourGapSelectionCard(groups) {
 
             clearFourGapAnalysisOutput();
 
-            renderFourGapOrderList(card);
+            renderFourGapOrderBox(card, groups);
             updateFourGapCheckboxStates(card);
 
             queueFourGapStateSave();
@@ -3212,6 +3250,12 @@ function createFourGapSelectionCard(groups) {
     });
 
     card.appendChild(listContainer);
+
+    const orderBox = document.createElement("div");
+    orderBox.id = "four-gap-order-box";
+    orderBox.className = "four-gap-order-box";
+    card.appendChild(orderBox);
+    renderFourGapOrderBox(card, groups);
 
     const fifthTitle = document.createElement("b");
     fifthTitle.textContent = "Beşinci Listeyi Seç";
@@ -3375,101 +3419,87 @@ function createFourGapSelectionCard(groups) {
     clearAllComparisonBtn.addEventListener("click", resetFourGapComparisonSection);
     card.appendChild(clearAllComparisonBtn);
 
-    renderFourGapOrderList(card);
     updateFourGapCheckboxStates(card);
 
     return card;
 }
 
-function moveSelectedFourGapGroup(groupId, direction) {
-    const ids = [...selectedFourGapGroupIds].map(String);
-    const index = ids.indexOf(String(groupId));
-    if (index === -1) return;
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= ids.length) return;
-    [ids[index], ids[targetIndex]] = [ids[targetIndex], ids[index]];
-    selectedFourGapGroupIds = new Set(ids);
-    clearFourGapAnalysisOutput();
-    const card = document.querySelector(".four-gap-select-card");
-    if (card) {
-        renderFourGapOrderList(card);
-    }
-    queueFourGapStateSave();
-}
+function renderFourGapOrderBox(card, groups) {
+    const box = card ? card.querySelector("#four-gap-order-box") : getEl("four-gap-order-box");
+    if (!box) return;
 
-function renderFourGapOrderList(container) {
-    if (!container) return;
-    let orderBox = container.querySelector("#four-gap-order-box");
-    const selectedIds = [...selectedFourGapGroupIds].map(String);
-
-    if (selectedIds.length === 0) {
-        if (orderBox) orderBox.remove();
-        return;
-    }
-
-    const groupNameMap = new Map();
-    container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-        const strong = cb.parentElement?.querySelector("strong");
-        if (strong) {
-            groupNameMap.set(String(cb.value), strong.textContent || String(cb.value));
+    const groupsById = new Map((groups || []).map(g => [String(g.id), g]));
+    orderedFourGapGroupIds = orderedFourGapGroupIds
+        .map(String)
+        .filter(id => selectedFourGapGroupIds.has(id) && groupsById.has(id));
+    [...selectedFourGapGroupIds].map(String).forEach(id => {
+        if (!orderedFourGapGroupIds.includes(id) && groupsById.has(id)) {
+            orderedFourGapGroupIds.push(id);
         }
     });
 
-    if (!orderBox) {
-        orderBox = document.createElement("div");
-        orderBox.id = "four-gap-order-box";
-        orderBox.className = "four-gap-order-box";
-        const countEl = container.querySelector("#four-gap-selection-count");
-        if (countEl && countEl.nextSibling) {
-            countEl.parentNode.insertBefore(orderBox, countEl.nextSibling.nextSibling || countEl.nextSibling);
-        } else {
-            container.appendChild(orderBox);
-        }
+    box.innerHTML = "";
+
+    const title = document.createElement("div");
+    title.className = "four-gap-order-title";
+    title.textContent = "Seçilen Listelerin Soldan Sağa Dizilim Sırası (Yukarı / Aşağı ile Sırala):";
+    box.appendChild(title);
+
+    if (orderedFourGapGroupIds.length === 0) {
+        const empty = document.createElement("small");
+        empty.style.color = "#666";
+        empty.textContent = "Yukarıdan liste seçtikçe sıralama listesi burada görünür.";
+        box.appendChild(empty);
+        return;
     }
 
-    orderBox.innerHTML = "";
-    const title = document.createElement("span");
-    title.className = "four-gap-order-title";
-    title.textContent = "Seçilen Listelerin Gösterim Sırası (1 - 4):";
-    orderBox.appendChild(title);
+    orderedFourGapGroupIds.forEach((id, idx) => {
+        const grp = groupsById.get(id);
+        if (!grp) return;
 
-    const hint = document.createElement("small");
-    hint.style.display = "block";
-    hint.style.color = "#666";
-    hint.style.marginBottom = "4px";
-    hint.textContent = "Toplu hesaplama sonuçlarında 4 listenin balonları bu sıraya göre yan yana dizilir.";
-    orderBox.appendChild(hint);
-
-    selectedIds.forEach((id, idx) => {
         const item = document.createElement("div");
         item.className = "four-gap-order-item";
 
         const label = document.createElement("span");
         label.className = "four-gap-order-label";
-        label.textContent = `${idx + 1}. Sıra: ${groupNameMap.get(id) || id}`;
+        label.textContent = `${idx + 1}. Sıra: ${grp.name}`;
 
         const btns = document.createElement("div");
         btns.className = "four-gap-order-btns";
 
         const upBtn = document.createElement("button");
         upBtn.type = "button";
-        upBtn.className = "four-gap-order-btn";
-        upBtn.textContent = "↑";
+        upBtn.textContent = "▲";
         upBtn.title = "Yukarı Taşı";
         upBtn.disabled = idx === 0;
-        upBtn.addEventListener("click", () => moveSelectedFourGapGroup(id, -1));
+        upBtn.addEventListener("click", () => {
+            if (idx <= 0) return;
+            const temp = orderedFourGapGroupIds[idx - 1];
+            orderedFourGapGroupIds[idx - 1] = orderedFourGapGroupIds[idx];
+            orderedFourGapGroupIds[idx] = temp;
+            clearFourGapAnalysisOutput();
+            renderFourGapOrderBox(card, groups);
+            queueFourGapStateSave();
+        });
 
         const downBtn = document.createElement("button");
         downBtn.type = "button";
-        downBtn.className = "four-gap-order-btn";
-        downBtn.textContent = "↓";
+        downBtn.textContent = "▼";
         downBtn.title = "Aşağı Taşı";
-        downBtn.disabled = idx === selectedIds.length - 1;
-        downBtn.addEventListener("click", () => moveSelectedFourGapGroup(id, 1));
+        downBtn.disabled = idx === orderedFourGapGroupIds.length - 1;
+        downBtn.addEventListener("click", () => {
+            if (idx >= orderedFourGapGroupIds.length - 1) return;
+            const temp = orderedFourGapGroupIds[idx + 1];
+            orderedFourGapGroupIds[idx + 1] = orderedFourGapGroupIds[idx];
+            orderedFourGapGroupIds[idx] = temp;
+            clearFourGapAnalysisOutput();
+            renderFourGapOrderBox(card, groups);
+            queueFourGapStateSave();
+        });
 
         btns.append(upBtn, downBtn);
         item.append(label, btns);
-        orderBox.appendChild(item);
+        box.appendChild(item);
     });
 }
 
@@ -3695,6 +3725,7 @@ async function runFourSelectedListsAnalysis() {
 
             if(!group) {
                 selectedFourGapGroupIds.delete(String(id));
+        orderedFourGapGroupIds = orderedFourGapGroupIds.filter(item => String(item) !== String(id));
                 throw new Error(
                     "Seçilen listelerden biri artık kayıtlı değil. Listeleri yeniden seç."
                 );
@@ -3894,9 +3925,16 @@ async function getSelectedAnalysisGroups() {
         groups.map(group => [String(group.id),group])
     );
 
+    const orderedIds = orderedFourGapGroupIds
+        .map(String)
+        .filter(id => selectedFourGapGroupIds.has(id));
+    [...selectedFourGapGroupIds].map(String).forEach(id => {
+        if (!orderedIds.includes(id)) orderedIds.push(id);
+    });
+
     const selectedGroups = [];
 
-    for(const id of selectedFourGapGroupIds) {
+    for(const id of orderedIds) {
         const group = groupsById.get(String(id));
 
         if(!group) {
@@ -3989,6 +4027,95 @@ async function autoFillAvailableRowNumbers() {
     } finally {
         setLoading(false);
     }
+}
+
+function computeFourListsRedAverageMatches(fifthMatches, selectedGroups, rowNumber) {
+    const validTargets = (Array.isArray(fifthMatches) ? fifthMatches : [])
+        .slice(0, 4)
+        .map(m => String(m?.targetNumber || ""))
+        .filter(t => /^\d{3}$/.test(t));
+
+    if (validTargets.length === 0 || !Array.isArray(selectedGroups) || selectedGroups.length === 0) {
+        return null;
+    }
+
+    const nums = validTargets.map(Number);
+    const sum = nums.reduce((acc, n) => acc + n, 0);
+    const count = nums.length;
+    const avgNum = sum / count;
+    const avgFormatted = Number.isInteger(avgNum)
+        ? String(avgNum)
+        : avgNum.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+    const targetColumnNumber = Math.floor(sum / count);
+    const targetGroupStr = String(targetColumnNumber).padStart(3, "0");
+    const targetIndex = targetColumnNumber - 100;
+
+    const listMatches = selectedGroups.map(group => {
+        const totalColumns = Math.min(Array.isArray(group.sets) ? group.sets.length : 0, 1000);
+
+        if (
+            !Number.isSafeInteger(targetColumnNumber) ||
+            targetColumnNumber < 100 ||
+            targetIndex < 0 ||
+            targetIndex >= totalColumns
+        ) {
+            return {
+                listName: group.name || "Liste",
+                targetNumber: targetGroupStr,
+                found: false,
+                message: "Kolon bulunamadı"
+            };
+        }
+
+        const targetSet = group.sets[targetIndex];
+
+        if (
+            !targetSet ||
+            !Array.isArray(targetSet.numbers) ||
+            targetSet.numbers.length < rowNumber
+        ) {
+            return {
+                listName: group.name || "Liste",
+                targetNumber: targetGroupStr,
+                found: false,
+                message: "Gri sıra bulunamadı"
+            };
+        }
+
+        const ballValue = Number(targetSet.numbers[rowNumber - 1]);
+
+        if (!Number.isFinite(ballValue)) {
+            return {
+                listName: group.name || "Liste",
+                targetNumber: targetGroupStr,
+                found: false,
+                message: "Balon bulunamadı"
+            };
+        }
+
+        const isResult =
+            Array.isArray(group.results?.main) &&
+            group.results.main.includes(ballValue);
+
+        return {
+            listName: group.name || "Liste",
+            targetNumber: targetGroupStr,
+            columnNumber: targetColumnNumber,
+            rowNumber,
+            ballValue,
+            isResult,
+            found: true
+        };
+    });
+
+    return {
+        redNumbers: validTargets,
+        sum,
+        count,
+        average: avgFormatted,
+        targetColumnNumber,
+        listMatches
+    };
 }
 
 function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
@@ -4090,99 +4217,21 @@ function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
         rowNumber
     );
 
-    function computeFourListsRedColumnAverage(avgStr) {
-        if (avgStr === null || avgStr === undefined) {
-            return null;
-        }
-        const groups = getDivisionIntegerGroups(avgStr);
-        const firstFour = groups.slice(0, 4);
-        if (firstFour.length < 4 || !firstFour.every(g => /^\d{3}$/.test(g))) {
-            return {
-                valid: false,
-                reason: "Bölme sonucunda 4 adet 3 haneli kırmızı numara oluşmadı.",
-                redNumbers: firstFour
-            };
-        }
-        const nums = firstFour.map(Number);
-        const sum = nums.reduce((acc, v) => acc + v, 0);
-        const divisor = nums.length; // 4
-        const rawAvg = sum / divisor;
-        const roundedCol = Math.round(rawAvg);
-        const formattedAvg = Number.isInteger(rawAvg)
-            ? String(rawAvg)
-            : String(Number(rawAvg.toFixed(6)));
-
-        const listMatches = selectedGroups.map(group => {
-            const targetIndex = roundedCol - 100;
-            const totalColumns = Math.min(Array.isArray(group.sets) ? group.sets.length : 0, 1000);
-            if (
-                !Number.isSafeInteger(roundedCol) ||
-                roundedCol < 100 ||
-                targetIndex < 0 ||
-                targetIndex >= totalColumns
-            ) {
-                return {
-                    listId: String(group.id),
-                    listName: group.name,
-                    targetNumber: String(roundedCol),
-                    found: false,
-                    message: "Kolon bulunamadı"
-                };
-            }
-            const targetSet = group.sets[targetIndex];
-            if (
-                !targetSet ||
-                !Array.isArray(targetSet.numbers) ||
-                targetSet.numbers.length < rowNumber
-            ) {
-                return {
-                    listId: String(group.id),
-                    listName: group.name,
-                    targetNumber: String(roundedCol),
-                    found: false,
-                    message: "Gri sıra bulunamadı"
-                };
-            }
-            const ballValue = Number(targetSet.numbers[rowNumber - 1]);
-            if (!Number.isFinite(ballValue)) {
-                return {
-                    listId: String(group.id),
-                    listName: group.name,
-                    targetNumber: String(roundedCol),
-                    found: false,
-                    message: "Balon bulunamadı"
-                };
-            }
-            const isResult =
-                Array.isArray(group.results?.main) &&
-                group.results.main.includes(ballValue);
-
-            return {
-                listId: String(group.id),
-                listName: group.name,
-                targetNumber: String(roundedCol),
-                columnNumber: roundedCol,
-                rowNumber,
-                ballValue,
-                isResult,
-                found: true
-            };
-        });
-
-        return {
-            valid: true,
-            redNumbers: nums,
-            sum,
-            divisor,
-            formattedAvg,
-            roundedCol,
-            listMatches
-        };
-    }
-
-    const fourListsRedAvgData = computeFourListsRedColumnAverage(average);
-    const oddFourListsRedAvgData = computeFourListsRedColumnAverage(oddAverage);
-    const evenFourListsRedAvgData = computeFourListsRedColumnAverage(evenAverage);
+    const redAvgData = computeFourListsRedAverageMatches(
+        fifthMatches,
+        selectedGroups,
+        rowNumber
+    );
+    const oddRedAvgData = computeFourListsRedAverageMatches(
+        oddFifthMatches,
+        selectedGroups,
+        rowNumber
+    );
+    const evenRedAvgData = computeFourListsRedAverageMatches(
+        evenFifthMatches,
+        selectedGroups,
+        rowNumber
+    );
 
     return {
         rowNumber,
@@ -4190,17 +4239,17 @@ function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
         total:total.toString(),
         average,
         fifthMatches,
-        fourListsRedAvgData,
+        redAvgData,
         oddCount,
         oddTotal:oddTotal.toString(),
         oddAverage,
         oddFifthMatches,
-        oddFourListsRedAvgData,
+        oddRedAvgData,
         evenCount,
         evenTotal:evenTotal.toString(),
         evenAverage,
         evenFifthMatches,
-        evenFourListsRedAvgData
+        evenRedAvgData
     };
 }
 
@@ -4341,52 +4390,6 @@ async function runBatchRowAnalysis() {
 
 
 
-function createFourListsRedAverageDisplay(redAvgData, rowNumber) {
-    if (!redAvgData) return null;
-
-    const box = document.createElement("div");
-    box.className = "four-lists-red-avg-box";
-
-    const title = document.createElement("div");
-    title.className = "four-lists-red-avg-title";
-    title.textContent = "4 Kırmızı Numaranın Ortalaması ve Seçilen 4 Listedeki Balon Görünümü";
-    box.appendChild(title);
-
-    if (!redAvgData.valid) {
-        const msg = document.createElement("div");
-        msg.className = "four-gap-empty";
-        msg.style.margin = "4px 0 0 0";
-        msg.textContent = redAvgData.reason || "4 adet 3 haneli kırmızı numara bulunamadı.";
-        box.appendChild(msg);
-        return box;
-    }
-
-    const formula = document.createElement("div");
-    formula.className = "four-lists-red-avg-formula";
-    formula.textContent =
-        `(${redAvgData.redNumbers.join(" + ")}) ÷ ${redAvgData.divisor} = ${redAvgData.formattedAvg} → Kolon: ${redAvgData.roundedCol}`;
-    box.appendChild(formula);
-
-    const row = document.createElement("div");
-    row.className = "four-lists-red-avg-row";
-
-    (Array.isArray(redAvgData.listMatches) ? redAvgData.listMatches : []).forEach((match, idx) => {
-        const col = document.createElement("div");
-        col.className = "four-lists-red-avg-col";
-
-        const listHeader = document.createElement("div");
-        listHeader.className = "four-lists-red-avg-listname";
-        listHeader.textContent = `${idx + 1}. ${match.listName || "Liste"}`;
-        col.appendChild(listHeader);
-
-        col.appendChild(createTransferredBallDisplay(match, rowNumber));
-        row.appendChild(col);
-    });
-
-    box.appendChild(row);
-    return box;
-}
-
 function createBatchDivisionItemElement(result) {
     const item = document.createElement("div");
     item.className = "batch-division-item";
@@ -4416,17 +4419,10 @@ function createBatchDivisionItemElement(result) {
                 result.fifthMatches,
                 result.rowNumber,
                 `Gri ${result.rowNumber} Sıra Numarasının Bölme Sonucu ve Beşinci Liste Eşleşmeleri`,
-                false
+                false,
+                result.redAvgData || null
             )
         );
-
-        const fourListsBlock = createFourListsRedAverageDisplay(
-            result.fourListsRedAvgData,
-            result.rowNumber
-        );
-        if (fourListsBlock) {
-            item.appendChild(fourListsBlock);
-        }
     }
 
     return item;
@@ -4506,26 +4502,17 @@ function createBatchParityItemElement(result, parityType) {
             `Ortalama: ${subTotal} ÷ ${subCount} = ${subAverage}`;
         item.appendChild(averageInfo);
 
+        const subRedAvgData = isOdd ? (result.oddRedAvgData || null) : (result.evenRedAvgData || null);
         item.appendChild(
             createDivisionResultDisplay(
                 subAverage,
                 subFifthMatches,
                 result.rowNumber,
                 `Gri ${result.rowNumber} Sıra Numarası - ${labelPrefix} Ortalamasının Bölme Sonucu ve Beşinci Liste Eşleşmeleri`,
-                false
+                false,
+                subRedAvgData
             )
         );
-
-        const parityRedAvgData = isOdd
-            ? result.oddFourListsRedAvgData
-            : result.evenFourListsRedAvgData;
-        const parityFourListsBlock = createFourListsRedAverageDisplay(
-            parityRedAvgData,
-            result.rowNumber
-        );
-        if (parityFourListsBlock) {
-            item.appendChild(parityFourListsBlock);
-        }
     }
 
     return item;
@@ -4580,7 +4567,8 @@ function createDivisionResultDisplay(
     fifthMatches = [],
     rowNumber = 1,
     customTitle = "Son Bölme İşleminin Tam Sonucu ve Beşinci Liste Eşleşmeleri",
-    showNote = true
+    showNote = true,
+    redAvgData = null
 ) {
     const wrapper = document.createElement("div");
     wrapper.className = "division-result-card";
@@ -4665,6 +4653,43 @@ function createDivisionResultDisplay(
         note.textContent =
             "Her sayının altındaki balon, beşinci listede o kırmızı kolon numarasına karşılık gelen kolondan ve girilen aynı gri sıra numarasından alınmıştır. Mavi balon, beşinci listede sonuç olarak işaretlenmiş balondur.";
         wrapper.appendChild(note);
+    }
+
+    if (redAvgData && Array.isArray(redAvgData.listMatches) && redAvgData.listMatches.length > 0) {
+        const subBox = document.createElement("div");
+        subBox.className = "batch-red-avg-box";
+
+        const subTitle = document.createElement("div");
+        subTitle.className = "batch-red-avg-title";
+        subTitle.textContent =
+            "4 Adet 3 Haneli Kırmızı Numaranın Ortalaması ve Seçili 4 Listedeki Balonlar (Belirlenen Sıra)";
+        subBox.appendChild(subTitle);
+
+        const subFormula = document.createElement("div");
+        subFormula.className = "batch-red-avg-formula";
+        subFormula.textContent =
+            `(${redAvgData.redNumbers.join(" + ")}) ÷ ${redAvgData.count} = ${redAvgData.sum} ÷ ${redAvgData.count} = ${redAvgData.average} (Kırmızı No: ${redAvgData.targetColumnNumber})`;
+        subBox.appendChild(subFormula);
+
+        const ballsLine = document.createElement("div");
+        ballsLine.className = "batch-red-avg-line";
+
+        redAvgData.listMatches.forEach((m, idx) => {
+            const col = document.createElement("div");
+            col.className = "batch-red-avg-col";
+
+            const listTag = document.createElement("span");
+            listTag.className = "batch-red-avg-listname";
+            listTag.title = `${idx + 1}. ${m.listName}`;
+            listTag.textContent = `${idx + 1}. ${m.listName}`;
+            col.appendChild(listTag);
+
+            col.appendChild(createTransferredBallDisplay(m, rowNumber));
+            ballsLine.appendChild(col);
+        });
+
+        subBox.appendChild(ballsLine);
+        wrapper.appendChild(subBox);
     }
 
     return wrapper;
