@@ -511,6 +511,7 @@
         overflow-wrap:anywhere;
     }
     .batch-red-avg-line{
+        position:relative;
         display:flex;
         align-items:flex-start;
         justify-content:flex-start;
@@ -526,10 +527,6 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        flex:1 1 0;
-        min-width:0;
-        margin-left:-5px;
-        margin-right:-5px;
         padding:4px 0;
         background:transparent;
         border:none;
@@ -2270,6 +2267,10 @@ window.onload = async () => {
         queueFourGapStateSave();
     });
 
+    window.addEventListener("resize", () => {
+        alignAllBatchRedAvgColumns();
+    });
+
     window.addEventListener("storage", (event) => {
         if (event.key === FOUR_GAP_STORAGE_KEY && event.newValue) {
             try {
@@ -2937,6 +2938,9 @@ async function renderMySetsList(reqId) {
     }
 
     view.appendChild(container);
+    requestAnimationFrame(() => {
+        alignAllBatchRedAvgColumns();
+    });
 
     getEl("btn-export-backup").addEventListener(
         "click",
@@ -4374,6 +4378,10 @@ async function runBatchRowAnalysis() {
             status.textContent = statusMsg;
         }
 
+        requestAnimationFrame(() => {
+            alignAllBatchRedAvgColumns();
+        });
+
         const scrollTarget = getEl("batch-division-results");
         if(scrollTarget) {
             scrollTarget.scrollIntoView({
@@ -4459,6 +4467,10 @@ function renderBatchDivisionResults(results) {
     fragment.appendChild(output);
     fragment.appendChild(renderBatchParityResults(results, "odd"));
     fragment.appendChild(renderBatchParityResults(results, "even"));
+
+    requestAnimationFrame(() => {
+        alignAllBatchRedAvgColumns();
+    });
 
     return fragment;
 }
@@ -4563,6 +4575,44 @@ function renderBatchParityResults(results, parityType) {
     });
 
     return wrapper;
+}
+
+function alignAllBatchRedAvgColumns() {
+    document.querySelectorAll(".division-result-card").forEach(card => {
+        const topLine = card.querySelector(".division-result-line");
+        const bottomLine = card.querySelector(".batch-red-avg-line");
+        if (!topLine || !bottomLine) return;
+
+        const topGroups = Array.from(topLine.querySelectorAll(".division-digit-group")).slice(0, 4);
+        const bottomCols = Array.from(bottomLine.querySelectorAll(".batch-red-avg-col"));
+        if (topGroups.length === 0 || bottomCols.length === 0) return;
+
+        const bottomLineRect = bottomLine.getBoundingClientRect();
+        if (bottomLineRect.width === 0) return;
+
+        bottomCols.forEach((col, idx) => {
+            const targetGroup = topGroups[idx];
+            if (!targetGroup) return;
+
+            const topRect = targetGroup.getBoundingClientRect();
+            const topCenterX = topRect.left + topRect.width / 2;
+
+            col.style.position = "absolute";
+            col.style.top = "0px";
+            col.style.marginLeft = "0px";
+            col.style.marginRight = "0px";
+            col.style.width = topRect.width + "px";
+            col.style.left = (topCenterX - bottomLineRect.left - topRect.width / 2) + "px";
+        });
+
+        let maxColHeight = 0;
+        bottomCols.forEach(col => {
+            maxColHeight = Math.max(maxColHeight, col.offsetHeight);
+        });
+        if (maxColHeight > 0) {
+            bottomLine.style.minHeight = maxColHeight + "px";
+        }
+    });
 }
 
 /* Bölme sonucunu gruplar, sıra numaraları ve beşinci listeden aktarılan balonlarla gösterir. */
