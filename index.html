@@ -528,24 +528,13 @@
         font-size:11px;
         font-weight:bold;
         color:#1976d2;
-        margin-top:4px;
+        margin-top:3px;
         margin-bottom:0;
         text-align:center;
         white-space:nowrap;
         overflow:hidden;
         text-overflow:ellipsis;
         max-width:50px;
-    }
-    .four-lists-balls-container .division-transfer-group{
-        margin-top:0;
-    }
-    .four-lists-balls-container .ball-order{
-        margin-top:3px;
-        margin-bottom:0;
-    }
-    .four-lists-balls-container .ball-index{
-        margin-top:2px;
-        margin-bottom:0;
     }
     .four-list-ball-row-line{
         display:flex;
@@ -554,6 +543,14 @@
         align-items:flex-start;
         justify-content:center;
         gap:0;
+    }
+    .four-list-ball-row-line .ball-index{
+        margin-top:3px;
+        margin-bottom:0;
+    }
+    .four-list-ball-row-line .ball-order{
+        margin-top:2px;
+        margin-bottom:0;
     }
 
 </style>
@@ -3605,7 +3602,7 @@ function findFifthListMatches(average,fifthGroup,rowNumber) {
 }
 
 /* Beşinci listedeki eşleşen kolonun aynı gri sıra numaralı ana balonunu oluşturur. */
-function createTransferredBallDisplay(match,rowNumber,infoBelow = false) {
+function createTransferredBallDisplay(match,rowNumber) {
     const wrapper = document.createElement("div");
     wrapper.className = "division-transfer-group";
 
@@ -3634,17 +3631,66 @@ function createTransferredBallDisplay(match,rowNumber,infoBelow = false) {
         ball.classList.add("result-selected");
     }
 
+    wrapper.append(order,index,ball);
+
     const status = document.createElement("span");
     status.className = "division-transferred-status";
     status.textContent = match.isResult
         ? "Mavi sonuç"
         : "Mavi değil";
 
-    if(infoBelow) {
-        wrapper.append(ball,order,index,status);
-    } else {
-        wrapper.append(order,index,ball,status);
+    wrapper.appendChild(status);
+
+    return wrapper;
+}
+
+/* 3 Haneli Kırmızı Numaralar işlemi sonucu için üst bilgileri alt tarafa ters çevrilmiş sırayla yerleştirir. */
+function createReversedBottomTransferredBallDisplay(match,rowNumber,groupName) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "division-transfer-group";
+
+    if(!match || !match.found) {
+        const status = document.createElement("span");
+        status.className = "division-transferred-status";
+        status.textContent = match?.message || "Eşleşme yok";
+
+        const listTitle = document.createElement("div");
+        listTitle.className = "four-list-ball-row-title";
+        listTitle.textContent = String(groupName || "");
+        listTitle.title = String(groupName || "");
+
+        wrapper.append(status, listTitle);
+        return wrapper;
     }
+
+    const ball = document.createElement("div");
+    ball.className = "division-transferred-ball";
+    ball.textContent = String(match.ballValue);
+
+    if(match.isResult) {
+        ball.classList.add("result-selected");
+    }
+
+    const status = document.createElement("span");
+    status.className = "division-transferred-status";
+    status.textContent = match.isResult
+        ? "Mavi sonuç"
+        : "Mavi değil";
+
+    const index = document.createElement("span");
+    index.className = "ball-index";
+    index.textContent = String(rowNumber);
+
+    const order = document.createElement("span");
+    order.className = "ball-order";
+    order.textContent = String(match.columnNumber);
+
+    const listTitle = document.createElement("div");
+    listTitle.className = "four-list-ball-row-title";
+    listTitle.textContent = String(groupName || "");
+    listTitle.title = String(groupName || "");
+
+    wrapper.append(ball, status, index, order, listTitle);
 
     return wrapper;
 }
@@ -4385,16 +4431,16 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         ballsLine.className = "four-list-ball-row-line";
 
         (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
-            ballsLine.appendChild(createTransferredBallDisplay(match, rowNumber, true));
+            ballsLine.appendChild(
+                createReversedBottomTransferredBallDisplay(
+                    match,
+                    rowNumber,
+                    listEntry.groupName
+                )
+            );
         });
 
         listBlock.appendChild(ballsLine);
-
-        const listTitle = document.createElement("div");
-        listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = String(listEntry.groupName || "");
-        listTitle.title = String(listEntry.groupName || "");
-        listBlock.appendChild(listTitle);
         horizontalRow.appendChild(listBlock);
     });
 
