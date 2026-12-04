@@ -493,10 +493,9 @@
         cursor:not-allowed;
     }
     .four-lists-balls-container{
-        margin-top:10px;
-        margin-bottom:12px;
-        padding-bottom:10px;
-        border-bottom:1px dashed #90caf9;
+        margin-top:14px;
+        padding-top:10px;
+        border-top:1px dashed #90caf9;
         display:flex;
         flex-direction:column;
         gap:12px;
@@ -4353,6 +4352,57 @@ function alignRedCalcBallsWithDivisionCard(container) {
     }
 }
 
+function createRedCalcTransferredBallDisplay(match, rowNumber, groupName) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "division-transfer-group";
+
+    const listTitle = document.createElement("div");
+    listTitle.className = "four-list-ball-row-title";
+    listTitle.style.marginTop = "4px";
+    listTitle.style.marginBottom = "0";
+    listTitle.textContent = String(groupName || "");
+    listTitle.title = String(groupName || "");
+
+    if(!match || !match.found) {
+        const status = document.createElement("span");
+        status.className = "division-transferred-status";
+        status.textContent = match?.message || "Eşleşme yok";
+
+        wrapper.append(status, listTitle);
+        return wrapper;
+    }
+
+    const ball = document.createElement("div");
+    ball.className = "division-transferred-ball";
+    ball.textContent = String(match.ballValue);
+
+    if(match.isResult) {
+        ball.classList.add("result-selected");
+    }
+
+    const status = document.createElement("span");
+    status.className = "division-transferred-status";
+    status.textContent = match.isResult
+        ? "Mavi sonuç"
+        : "Mavi değil";
+
+    const order = document.createElement("span");
+    order.className = "ball-order";
+    order.style.marginTop = "3px";
+    order.style.marginBottom = "0";
+    order.textContent = String(match.columnNumber);
+
+    const index = document.createElement("span");
+    index.className = "ball-index";
+    index.style.marginTop = "2px";
+    index.style.marginBottom = "0";
+    index.textContent = String(rowNumber);
+
+    wrapper.append(ball, status, listTitle, order, index);
+
+    return wrapper;
+}
+
 function renderFourListsRedCalcSection(redCalc, rowNumber) {
     const container = document.createElement("div");
     container.className = "four-lists-balls-container";
@@ -4368,17 +4418,11 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
 
-        const listTitle = document.createElement("div");
-        listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = String(listEntry.groupName || "");
-        listTitle.title = String(listEntry.groupName || "");
-        listBlock.appendChild(listTitle);
-
         const ballsLine = document.createElement("div");
         ballsLine.className = "four-list-ball-row-line";
 
         (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
-            ballsLine.appendChild(createTransferredBallDisplay(match, rowNumber));
+            ballsLine.appendChild(createRedCalcTransferredBallDisplay(match, rowNumber, listEntry.groupName));
         });
 
         listBlock.appendChild(ballsLine);
@@ -4403,12 +4447,6 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
 function createBatchDivisionItemElement(result) {
     const item = document.createElement("div");
     item.className = "batch-division-item";
-
-    if(result.average !== null && result.generalRedCalc && result.generalRedCalc.redAverage) {
-        item.appendChild(
-            renderFourListsRedCalcSection(result.generalRedCalc, result.rowNumber)
-        );
-    }
 
     const itemHeading = document.createElement("div");
     itemHeading.className = "batch-division-heading";
@@ -4438,6 +4476,12 @@ function createBatchDivisionItemElement(result) {
                 false
             )
         );
+
+        if(result.generalRedCalc && result.generalRedCalc.redAverage) {
+            item.appendChild(
+                renderFourListsRedCalcSection(result.generalRedCalc, result.rowNumber)
+            );
+        }
     }
 
     return item;
@@ -4485,13 +4529,6 @@ function createBatchParityItemElement(result, parityType) {
     const item = document.createElement("div");
     item.className = "batch-division-item";
 
-    const subRedCalc = isOdd ? result.oddRedCalc : result.evenRedCalc;
-    if(subAverage !== null && subCount !== 0 && subRedCalc && subRedCalc.redAverage) {
-        item.appendChild(
-            renderFourListsRedCalcSection(subRedCalc, result.rowNumber)
-        );
-    }
-
     const itemHeading = document.createElement("div");
     itemHeading.className = "batch-division-heading";
     itemHeading.style.color = isOdd ? "#1976d2" : "#d32f2f";
@@ -4533,6 +4570,13 @@ function createBatchParityItemElement(result, parityType) {
                 false
             )
         );
+
+        const subRedCalc = isOdd ? result.oddRedCalc : result.evenRedCalc;
+        if(subRedCalc && subRedCalc.redAverage) {
+            item.appendChild(
+                renderFourListsRedCalcSection(subRedCalc, result.rowNumber)
+            );
+        }
     }
 
     return item;
