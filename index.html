@@ -3027,12 +3027,22 @@ async function resetFourGapComparisonSection() {
         oldOutput.remove();
     }
 
+    const oldTopRedOutput = getEl("batch-top-red-calc-results");
+    if (oldTopRedOutput) {
+        oldTopRedOutput.remove();
+    }
+
     const oldBatchOutput = getEl("batch-division-results");
     if (oldBatchOutput) {
         oldBatchOutput.remove();
     }
 
 
+
+        const oldTopRedOutput = getEl("batch-top-red-calc-results");
+        if (oldTopRedOutput) {
+            oldTopRedOutput.remove();
+        }
 
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
@@ -3102,12 +3112,22 @@ function clearFourGapAnalysisOutput() {
         oldOutput.remove();
     }
 
+    const oldTopRedOutput = getEl("batch-top-red-calc-results");
+    if(oldTopRedOutput) {
+        oldTopRedOutput.remove();
+    }
+
     const oldBatchOutput = getEl("batch-division-results");
     if(oldBatchOutput) {
         oldBatchOutput.remove();
     }
 
 
+
+        const oldTopRedOutput = getEl("batch-top-red-calc-results");
+        if (oldTopRedOutput) {
+            oldTopRedOutput.remove();
+        }
 
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
@@ -4259,6 +4279,11 @@ async function runBatchRowAnalysis() {
 
 
 
+        const oldTopRedOutput = getEl("batch-top-red-calc-results");
+        if (oldTopRedOutput) {
+            oldTopRedOutput.remove();
+        }
+
         const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
         if (oldBatchOddParityOutput) {
             oldBatchOddParityOutput.remove();
@@ -4288,7 +4313,7 @@ async function runBatchRowAnalysis() {
             status.textContent = statusMsg;
         }
 
-        const scrollTarget = getEl("batch-division-results");
+        const scrollTarget = getEl("batch-top-red-calc-results") || getEl("batch-division-results");
         if(scrollTarget) {
             scrollTarget.scrollIntoView({
                 behavior:"smooth",
@@ -4384,15 +4409,17 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         horizontalRow.appendChild(listBlock);
     });
 
-    container.appendChild(horizontalRow);
-
     const calcSummary = document.createElement("div");
     calcSummary.className = "parity-result-number";
     calcSummary.style.fontSize = "13px";
     calcSummary.style.color = "#1976d2";
+    calcSummary.style.marginBottom = "8px";
+    calcSummary.style.borderBottom = "none";
     calcSummary.textContent =
         `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
     container.appendChild(calcSummary);
+
+    container.appendChild(horizontalRow);
 
     requestAnimationFrame(() => alignRedCalcBallsWithDivisionCard(container));
 
@@ -4444,8 +4471,117 @@ function createBatchDivisionItemElement(result) {
 
 
 
+function renderTopRedCalcOnlySection(results) {
+    const safeResults = Array.isArray(results) ? results : [];
+    const wrapper = document.createElement("div");
+    wrapper.id = "batch-top-red-calc-results";
+    wrapper.className = "batch-division-results";
+    wrapper.style.marginTop = "18px";
+    wrapper.style.padding = "14px";
+    wrapper.style.background = "#ffffff";
+    wrapper.style.border = "1px solid #90caf9";
+    wrapper.style.borderRadius = "10px";
+
+    const heading = document.createElement("div");
+    heading.className = "four-gap-average-title";
+    heading.textContent = "3 Haneli Kırmızı Numaralar Sonuçları";
+    wrapper.appendChild(heading);
+
+    let hasAny = false;
+
+    safeResults.forEach(result => {
+        const categories = [
+            { label: "Genel", redCalc: result.generalRedCalc, color: "#1976d2" },
+            { label: "Son Rakamına Göre Tekler", redCalc: result.oddRedCalc, color: "#1976d2" },
+            { label: "Son Rakamına Göre Çiftler", redCalc: result.evenRedCalc, color: "#d32f2f" }
+        ];
+
+        const validCategories = categories.filter(c => c.redCalc && c.redCalc.redAverage && Array.isArray(c.redCalc.fourListsMatches) && c.redCalc.fourListsMatches.length > 0);
+        if (validCategories.length === 0) return;
+
+        hasAny = true;
+
+        const item = document.createElement("div");
+        item.className = "batch-division-item";
+
+        const itemHeading = document.createElement("div");
+        itemHeading.className = "batch-division-heading";
+        itemHeading.textContent = `Gri sıra numarası: ${result.rowNumber}`;
+        item.appendChild(itemHeading);
+
+        validCategories.forEach(cat => {
+            const subBlock = document.createElement("div");
+            subBlock.style.marginTop = "10px";
+            subBlock.style.paddingTop = "8px";
+            subBlock.style.borderTop = "1px dashed #bbdefb";
+
+            const catTitle = document.createElement("div");
+            catTitle.style.fontSize = "13px";
+            catTitle.style.fontWeight = "bold";
+            catTitle.style.color = cat.color;
+            catTitle.style.marginBottom = "6px";
+            catTitle.textContent = cat.label;
+            subBlock.appendChild(catTitle);
+
+            const horizontalRow = document.createElement("div");
+            horizontalRow.className = "four-lists-horizontal-row";
+            horizontalRow.style.gap = "8px";
+
+            cat.redCalc.fourListsMatches.forEach(listEntry => {
+                const listBlock = document.createElement("div");
+                listBlock.className = "four-list-ball-row-block";
+                listBlock.style.marginLeft = "0";
+                listBlock.style.marginRight = "0";
+
+                const listTitle = document.createElement("div");
+                listTitle.className = "four-list-ball-row-title";
+                listTitle.textContent = String(listEntry.groupName || "");
+                listTitle.title = String(listEntry.groupName || "");
+                listBlock.appendChild(listTitle);
+
+                const ballsLine = document.createElement("div");
+                ballsLine.className = "four-list-ball-row-line";
+
+                (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
+                    ballsLine.appendChild(createTransferredBallDisplay(match, result.rowNumber));
+                });
+
+                listBlock.appendChild(ballsLine);
+                horizontalRow.appendChild(listBlock);
+            });
+
+            subBlock.appendChild(horizontalRow);
+
+            const calcSummary = document.createElement("div");
+            calcSummary.className = "parity-result-number";
+            calcSummary.style.fontSize = "13px";
+            calcSummary.style.color = "#1976d2";
+            calcSummary.style.borderBottom = "none";
+            calcSummary.style.marginTop = "6px";
+            calcSummary.textContent =
+                `3 Haneli Kırmızı Numaralar: (${cat.redCalc.redNumbers.join(" + ")}) ÷ ${cat.redCalc.redCount} = ${cat.redCalc.redAverage}`;
+            subBlock.appendChild(calcSummary);
+
+            item.appendChild(subBlock);
+        });
+
+        wrapper.appendChild(item);
+    });
+
+    if (!hasAny) {
+        const empty = document.createElement("p");
+        empty.className = "four-gap-empty";
+        empty.textContent = "3 Haneli Kırmızı Numaralar sonucu bulunamadı.";
+        wrapper.appendChild(empty);
+    }
+
+    return wrapper;
+}
+
 function renderBatchDivisionResults(results) {
     const fragment = document.createDocumentFragment();
+
+    fragment.appendChild(renderTopRedCalcOnlySection(results));
 
     const output = document.createElement("div");
     output.id = "batch-division-results";
