@@ -508,9 +508,9 @@
         justify-content:flex-start;
         gap:0;
         width:100%;
-        padding-left:6px;
+        padding:0 6px;
         box-sizing:border-box;
-        overflow-x:auto;
+        overflow:visible;
     }
     .four-list-ball-row-block{
         display:flex;
@@ -518,18 +518,26 @@
         align-items:center;
         flex-shrink:0;
         width:44px;
+        min-width:44px;
         margin-left:-5px;
         margin-right:-5px;
-        position:relative;
+        box-sizing:border-box;
+        overflow:visible;
+    }
+    .four-list-ball-row-spacer{
+        flex-shrink:0;
+        width:10px;
+        margin-left:-4px;
+        margin-right:-4px;
     }
     .four-list-ball-row-title{
-        font-size:10px;
+        font-size:11px;
         font-weight:bold;
         color:#1976d2;
         margin-bottom:4px;
         text-align:center;
         white-space:nowrap;
-        max-width:42px;
+        max-width:74px;
         overflow:hidden;
         text-overflow:ellipsis;
     }
@@ -539,7 +547,7 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:center;
-        gap:0;
+        gap:2px;
     }
 
 </style>
@@ -4322,13 +4330,18 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     horizontalRow.className = "four-lists-horizontal-row";
 
     redCalc.fourListsMatches.forEach((listEntry, listIdx) => {
+        if(listIdx > 0) {
+            const spacer = document.createElement("div");
+            spacer.className = "four-list-ball-row-spacer";
+            horizontalRow.appendChild(spacer);
+        }
+
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
 
         const listTitle = document.createElement("div");
         listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = `${listIdx + 1}. (${listEntry.groupName})`;
-        listTitle.title = `${listIdx + 1}. Liste (${listEntry.groupName})`;
+        listTitle.textContent = `${listIdx + 1}. Liste (${listEntry.groupName}):`;
         listBlock.appendChild(listTitle);
 
         const ballsLine = document.createElement("div");
