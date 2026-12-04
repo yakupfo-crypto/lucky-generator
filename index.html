@@ -508,27 +508,21 @@
         justify-content:flex-start;
         gap:0;
         width:100%;
-        padding:0 6px;
+        overflow-x:auto;
+        padding-left:0;
         box-sizing:border-box;
-        overflow:visible;
     }
     .four-list-ball-row-block{
         display:flex;
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        width:44px;
-        min-width:44px;
-        margin-left:-5px;
-        margin-right:-5px;
+        width:52px;
+        min-width:52px;
+        max-width:52px;
+        margin-left:-3px;
+        margin-right:-3px;
         box-sizing:border-box;
-        overflow:visible;
-    }
-    .four-list-ball-row-spacer{
-        flex-shrink:0;
-        width:10px;
-        margin-left:-4px;
-        margin-right:-4px;
     }
     .four-list-ball-row-title{
         font-size:11px;
@@ -537,9 +531,9 @@
         margin-bottom:4px;
         text-align:center;
         white-space:nowrap;
-        max-width:74px;
         overflow:hidden;
         text-overflow:ellipsis;
+        max-width:50px;
     }
     .four-list-ball-row-line{
         display:flex;
@@ -547,7 +541,7 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:center;
-        gap:2px;
+        gap:0;
     }
 
 </style>
@@ -2248,6 +2242,10 @@ window.onload = async () => {
 
     window.addEventListener("pagehide", () => {
         queueFourGapStateSave();
+    });
+
+    window.addEventListener("resize", () => {
+        document.querySelectorAll(".four-lists-balls-container").forEach(alignRedCalcBallsWithDivisionCard);
     });
 
     window.addEventListener("storage", (event) => {
@@ -4310,6 +4308,50 @@ async function runBatchRowAnalysis() {
 
 
 
+function alignRedCalcBallsWithDivisionCard(container) {
+    if(!container) return;
+    const item = container.closest(".batch-division-item");
+    if(!item) return;
+    const divCard = item.querySelector(".division-result-card");
+    const divGroups = divCard ? divCard.querySelectorAll(".division-digit-group") : [];
+    const blocks = container.querySelectorAll(".four-list-ball-row-block");
+    if(!divGroups.length || !blocks.length) return;
+
+    const horizontalRow = container.querySelector(".four-lists-horizontal-row");
+    if(!horizontalRow) return;
+
+    horizontalRow.style.paddingLeft = "0px";
+    blocks.forEach(b => {
+        b.style.marginLeft = "0px";
+        b.style.marginRight = "0px";
+        b.style.width = "38px";
+        b.style.minWidth = "38px";
+        b.style.maxWidth = "38px";
+    });
+
+    const rowRect = horizontalRow.getBoundingClientRect();
+    const targetCenters = [];
+    for(let i = 0; i < Math.min(4, divGroups.length); i++) {
+        const ballEl = divGroups[i].querySelector(".division-transferred-ball") || divGroups[i];
+        const r = ballEl.getBoundingClientRect();
+        targetCenters.push(r.left + r.width / 2 - rowRect.left);
+    }
+
+    if(targetCenters.length === 0) return;
+
+    const blockWidth = 38;
+    const firstLeft = Math.max(0, targetCenters[0] - blockWidth / 2);
+    horizontalRow.style.paddingLeft = firstLeft + "px";
+
+    let prevRight = firstLeft + blockWidth;
+    for(let i = 1; i < Math.min(blocks.length, targetCenters.length); i++) {
+        const desiredLeft = targetCenters[i] - blockWidth / 2;
+        const marginLeft = desiredLeft - prevRight;
+        blocks[i].style.marginLeft = marginLeft + "px";
+        prevRight = desiredLeft + blockWidth;
+    }
+}
+
 function renderFourListsRedCalcSection(redCalc, rowNumber) {
     const container = document.createElement("div");
     container.className = "four-lists-balls-container";
@@ -4330,18 +4372,13 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     horizontalRow.className = "four-lists-horizontal-row";
 
     redCalc.fourListsMatches.forEach((listEntry, listIdx) => {
-        if(listIdx > 0) {
-            const spacer = document.createElement("div");
-            spacer.className = "four-list-ball-row-spacer";
-            horizontalRow.appendChild(spacer);
-        }
-
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
 
         const listTitle = document.createElement("div");
         listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = `${listIdx + 1}. Liste (${listEntry.groupName}):`;
+        listTitle.textContent = `${listIdx + 1}. Liste (${listEntry.groupName})`;
+        listTitle.title = `${listIdx + 1}. Liste (${listEntry.groupName})`;
         listBlock.appendChild(listTitle);
 
         const ballsLine = document.createElement("div");
@@ -4356,6 +4393,8 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     });
 
     container.appendChild(horizontalRow);
+
+    requestAnimationFrame(() => alignRedCalcBallsWithDivisionCard(container));
 
     return container;
 }
