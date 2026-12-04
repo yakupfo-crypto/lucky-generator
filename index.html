@@ -4377,8 +4377,8 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
 
         const listTitle = document.createElement("div");
         listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = `${listIdx + 1}. Liste (${listEntry.groupName})`;
-        listTitle.title = `${listIdx + 1}. Liste (${listEntry.groupName})`;
+        listTitle.textContent = String(listEntry.groupName || "");
+        listTitle.title = String(listEntry.groupName || "");
         listBlock.appendChild(listTitle);
 
         const ballsLine = document.createElement("div");
