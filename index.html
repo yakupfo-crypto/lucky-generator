@@ -4352,6 +4352,67 @@ function alignRedCalcBallsWithDivisionCard(container) {
     }
 }
 
+function createRedCalcTransferredBallDisplay(match, rowNumber, groupName) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "division-transfer-group";
+
+    if(!match || !match.found) {
+        const status = document.createElement("span");
+        status.className = "division-transferred-status";
+        status.textContent = match?.message || "Eşleşme yok";
+        wrapper.appendChild(status);
+
+        const reversedTopItems = [
+            String(rowNumber),
+            match?.targetNumber ? String(match.targetNumber) : "",
+            String(groupName || "")
+        ].filter(Boolean);
+
+        reversedTopItems.forEach((txt, idx) => {
+            const el = document.createElement("span");
+            el.className = idx === 0 ? "ball-index" : (idx === 1 ? "ball-order" : "four-list-ball-row-title");
+            el.textContent = txt;
+            wrapper.appendChild(el);
+        });
+
+        return wrapper;
+    }
+
+    const ball = document.createElement("div");
+    ball.className = "division-transferred-ball";
+    ball.textContent = String(match.ballValue);
+
+    if(match.isResult) {
+        ball.classList.add("result-selected");
+    }
+
+    wrapper.appendChild(ball);
+
+    const status = document.createElement("span");
+    status.className = "division-transferred-status";
+    status.textContent = match.isResult
+        ? "Mavi sonuç"
+        : "Mavi değil";
+    wrapper.appendChild(status);
+
+    const index = document.createElement("span");
+    index.className = "ball-index";
+    index.textContent = String(rowNumber);
+
+    const order = document.createElement("span");
+    order.className = "ball-order";
+    order.textContent = String(match.columnNumber);
+
+    const listLabel = document.createElement("div");
+    listLabel.className = "four-list-ball-row-title";
+    listLabel.textContent = String(groupName || "");
+    listLabel.title = String(groupName || "");
+
+    wrapper.append(index, order, listLabel);
+
+    return wrapper;
+}
+
 function renderFourListsRedCalcSection(redCalc, rowNumber) {
     const container = document.createElement("div");
     container.className = "four-lists-balls-container";
@@ -4363,56 +4424,17 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     const horizontalRow = document.createElement("div");
     horizontalRow.className = "four-lists-horizontal-row";
 
-    redCalc.fourListsMatches.forEach((listEntry, listIdx) => {
+    redCalc.fourListsMatches.forEach((listEntry) => {
         const listBlock = document.createElement("div");
         listBlock.className = "four-list-ball-row-block";
-
-        const listTitle = document.createElement("div");
-        listTitle.className = "four-list-ball-row-title";
-        listTitle.textContent = String(listEntry.groupName || "");
-        listTitle.title = String(listEntry.groupName || "");
-        listBlock.appendChild(listTitle);
 
         const ballsLine = document.createElement("div");
         ballsLine.className = "four-list-ball-row-line";
 
         (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
-            const wrapper = document.createElement("div");
-            wrapper.className = "division-transfer-group";
-
-            if(!match || !match.found) {
-                const status = document.createElement("span");
-                status.className = "division-transferred-status";
-                status.textContent = match?.message || "Eşleşme yok";
-                wrapper.appendChild(status);
-                ballsLine.appendChild(wrapper);
-                return;
-            }
-
-            const ball = document.createElement("div");
-            ball.className = "division-transferred-ball";
-            ball.textContent = String(match.ballValue);
-
-            if(match.isResult) {
-                ball.classList.add("result-selected");
-            }
-
-            const index = document.createElement("span");
-            index.className = "ball-index";
-            index.textContent = String(rowNumber);
-
-            const order = document.createElement("span");
-            order.className = "ball-order";
-            order.textContent = String(match.columnNumber);
-
-            const status = document.createElement("span");
-            status.className = "division-transferred-status";
-            status.textContent = match.isResult
-                ? "Mavi sonuç"
-                : "Mavi değil";
-
-            wrapper.append(ball, index, order, status);
-            ballsLine.appendChild(wrapper);
+            ballsLine.appendChild(
+                createRedCalcTransferredBallDisplay(match, rowNumber, listEntry.groupName || "")
+            );
         });
 
         listBlock.appendChild(ballsLine);
