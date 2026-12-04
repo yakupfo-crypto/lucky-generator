@@ -4360,14 +4360,6 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         return container;
     }
 
-    const calcSummary = document.createElement("div");
-    calcSummary.className = "parity-result-number";
-    calcSummary.style.fontSize = "13px";
-    calcSummary.style.color = "#1976d2";
-    calcSummary.textContent =
-        `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
-    container.appendChild(calcSummary);
-
     const horizontalRow = document.createElement("div");
     horizontalRow.className = "four-lists-horizontal-row";
 
@@ -4393,6 +4385,14 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     });
 
     container.appendChild(horizontalRow);
+
+    const calcSummary = document.createElement("div");
+    calcSummary.className = "parity-result-number";
+    calcSummary.style.fontSize = "13px";
+    calcSummary.style.color = "#1976d2";
+    calcSummary.textContent =
+        `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
+    container.appendChild(calcSummary);
 
     requestAnimationFrame(() => alignRedCalcBallsWithDivisionCard(container));
 
