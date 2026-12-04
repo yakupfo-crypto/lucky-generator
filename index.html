@@ -3593,7 +3593,7 @@ function findFifthListMatches(average,fifthGroup,rowNumber) {
 }
 
 /* Beşinci listedeki eşleşen kolonun aynı gri sıra numaralı ana balonunu oluşturur. */
-function createTransferredBallDisplay(match,rowNumber,invertTopToBottom = false) {
+function createTransferredBallDisplay(match,rowNumber) {
     const wrapper = document.createElement("div");
     wrapper.className = "division-transfer-group";
 
@@ -3622,17 +3622,15 @@ function createTransferredBallDisplay(match,rowNumber,invertTopToBottom = false)
         ball.classList.add("result-selected");
     }
 
+    wrapper.append(order,index,ball);
+
     const status = document.createElement("span");
     status.className = "division-transferred-status";
     status.textContent = match.isResult
         ? "Mavi sonuç"
         : "Mavi değil";
 
-    if(invertTopToBottom) {
-        wrapper.append(ball, status, index, order);
-    } else {
-        wrapper.append(order, index, ball, status);
-    }
+    wrapper.appendChild(status);
 
     return wrapper;
 }
@@ -4379,7 +4377,21 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
         ballsLine.className = "four-list-ball-row-line";
 
         (Array.isArray(listEntry.matches) ? listEntry.matches : []).forEach(match => {
-            ballsLine.appendChild(createTransferredBallDisplay(match, rowNumber, true));
+            const transferredEl = createTransferredBallDisplay(match, rowNumber);
+            const ballEl = transferredEl.querySelector(".division-transferred-ball");
+            if (ballEl) {
+                const topNodes = [];
+                let node = transferredEl.firstChild;
+                while (node && node !== ballEl) {
+                    const next = node.nextSibling;
+                    topNodes.push(node);
+                    node = next;
+                }
+                topNodes.reverse().forEach(topNode => {
+                    ballEl.insertAdjacentElement("afterend", topNode);
+                });
+            }
+            ballsLine.appendChild(transferredEl);
         });
 
         listBlock.appendChild(ballsLine);
