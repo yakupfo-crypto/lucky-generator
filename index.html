@@ -4036,9 +4036,11 @@ function compute3DigitRedNumbersAverageAndFourListMatches(fifthMatches, selected
 
 function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
     const allSequences = [];
+    const listSequenceCounts = [];
 
     selectedGroups.forEach(group => {
         const matches = findFourNonBlueRuns(group,rowNumber);
+        let groupValidCount = 0;
 
         matches.forEach(sequence => {
             const joinedNumber = sequence.join("");
@@ -4047,11 +4049,18 @@ function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
                 return;
             }
 
+            groupValidCount++;
             allSequences.push({
                 listName:group.name,
                 sequence:joinedNumber,
                 value:BigInt(joinedNumber)
             });
+        });
+
+        listSequenceCounts.push({
+            groupId: String(group.id),
+            groupName: group.name,
+            count: groupValidCount
         });
     });
 
@@ -4153,6 +4162,7 @@ function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
 
     return {
         rowNumber,
+        listSequenceCounts,
         count,
         total:total.toString(),
         average,
@@ -4465,6 +4475,27 @@ function createBatchDivisionItemElement(result) {
     itemHeading.textContent =
         `Gri sıra numarası: ${result.rowNumber}`;
     item.appendChild(itemHeading);
+
+    if(Array.isArray(result.listSequenceCounts) && result.listSequenceCounts.length > 0) {
+        const listCountsBox = document.createElement("div");
+        listCountsBox.className = "parity-result-count";
+        listCountsBox.style.margin = "6px 0 10px 0";
+        listCountsBox.style.padding = "8px 10px";
+        listCountsBox.style.background = "#f4f8fd";
+        listCountsBox.style.border = "1px solid #d0e3fa";
+        listCountsBox.style.borderRadius = "6px";
+        listCountsBox.style.color = "#1f2937";
+        listCountsBox.style.fontSize = "14px";
+        listCountsBox.style.lineHeight = "1.6";
+
+        result.listSequenceCounts.forEach((entry, idx) => {
+            const line = document.createElement("div");
+            line.textContent = `${idx + 1}. Liste (${entry.groupName}): ${entry.count} adet`;
+            listCountsBox.appendChild(line);
+        });
+
+        item.appendChild(listCountsBox);
+    }
 
     if(result.average === null) {
         const empty = document.createElement("p");
