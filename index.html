@@ -246,8 +246,8 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        margin-left:2px;
-        margin-right:2px;
+        margin-left:1px;
+        margin-right:1px;
     }
 
     .division-digit-order{
@@ -274,7 +274,7 @@
         color:#222;
         flex-shrink:0;
         padding-top:1.4em;
-        margin-left:2px;
+        margin-left:-2px;
     }
 
     .fifth-gap-select{
@@ -517,11 +517,11 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        width:38px;
-        min-width:38px;
-        max-width:38px;
-        margin-left:2px;
-        margin-right:2px;
+        width:52px;
+        min-width:52px;
+        max-width:52px;
+        margin-left:-3px;
+        margin-right:-3px;
         box-sizing:border-box;
     }
     .four-list-ball-row-title{
@@ -541,7 +541,7 @@
         flex-wrap:nowrap;
         align-items:flex-start;
         justify-content:center;
-        gap:4px;
+        gap:0;
     }
 
 </style>
@@ -4322,13 +4322,16 @@ function alignRedCalcBallsWithDivisionCard(container) {
     const horizontalRow = container.querySelector(".four-lists-horizontal-row");
     if(!horizontalRow) return;
 
+    const minBallGap = 2;
+    const blockWidth = 38;
+
     horizontalRow.style.paddingLeft = "0px";
     blocks.forEach(b => {
         b.style.marginLeft = "0px";
         b.style.marginRight = "0px";
-        b.style.width = "38px";
-        b.style.minWidth = "38px";
-        b.style.maxWidth = "38px";
+        b.style.width = blockWidth + "px";
+        b.style.minWidth = blockWidth + "px";
+        b.style.maxWidth = blockWidth + "px";
     });
 
     const rowRect = horizontalRow.getBoundingClientRect();
@@ -4341,20 +4344,17 @@ function alignRedCalcBallsWithDivisionCard(container) {
 
     if(targetCenters.length === 0) return;
 
-    const blockWidth = 38;
-    const minGap = 4;
     const firstLeft = Math.max(0, targetCenters[0] - blockWidth / 2);
     horizontalRow.style.paddingLeft = firstLeft + "px";
 
     let prevRight = firstLeft + blockWidth;
     for(let i = 1; i < Math.min(blocks.length, targetCenters.length); i++) {
-        const desiredLeft = Math.max(prevRight + minGap, targetCenters[i] - blockWidth / 2);
-        const marginLeft = desiredLeft - prevRight;
+        const desiredLeft = targetCenters[i] - blockWidth / 2;
+        const minAllowedLeft = prevRight + minBallGap;
+        const actualLeft = Math.max(desiredLeft, minAllowedLeft);
+        const marginLeft = actualLeft - prevRight;
         blocks[i].style.marginLeft = marginLeft + "px";
-        prevRight = desiredLeft + blockWidth;
-    }
-    for(let i = targetCenters.length; i < blocks.length; i++) {
-        blocks[i].style.marginLeft = minGap + "px";
+        prevRight = actualLeft + blockWidth;
     }
 }
 
