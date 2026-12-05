@@ -3624,14 +3624,6 @@ function createTransferredBallDisplay(match,rowNumber) {
 
     wrapper.append(order,index,ball);
 
-    const status = document.createElement("span");
-    status.className = "division-transferred-status";
-    status.textContent = match.isResult
-        ? "Mavi sonuç"
-        : "Mavi değil";
-
-    wrapper.appendChild(status);
-
     return wrapper;
 }
 
@@ -4397,13 +4389,6 @@ function createRedCalcTransferredBallDisplay(match, rowNumber, groupName) {
     }
 
     wrapper.appendChild(ball);
-
-    const status = document.createElement("span");
-    status.className = "division-transferred-status";
-    status.textContent = match.isResult
-        ? "Mavi sonuç"
-        : "Mavi değil";
-    wrapper.appendChild(status);
 
     const index = document.createElement("span");
     index.className = "ball-index";
