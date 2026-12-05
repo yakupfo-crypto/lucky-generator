@@ -493,12 +493,12 @@
         cursor:not-allowed;
     }
     .four-lists-balls-container{
-        margin-top:5px;
-        padding-top:4px;
+        margin-top:2px;
+        padding-top:2px;
         border-top:1px dashed #90caf9;
         display:flex;
         flex-direction:column;
-        gap:4px;
+        gap:2px;
     }
     .four-lists-horizontal-row{
         display:flex;
@@ -4446,6 +4446,9 @@ function renderFourListsRedCalcSection(redCalc, rowNumber) {
     calcSummary.className = "parity-result-number";
     calcSummary.style.fontSize = "13px";
     calcSummary.style.color = "#1976d2";
+    calcSummary.style.lineHeight = "1.45";
+    calcSummary.style.padding = "2px 0";
+    calcSummary.style.borderBottom = "none";
     calcSummary.textContent =
         `3 Haneli Kırmızı Numaralar: (${redCalc.redNumbers.join(" + ")}) ÷ ${redCalc.redCount} = ${redCalc.redAverage}`;
     container.appendChild(calcSummary);
