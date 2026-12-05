@@ -246,8 +246,8 @@
         flex-direction:column;
         align-items:center;
         flex-shrink:0;
-        margin-left:1px;
-        margin-right:1px;
+        margin-left:-2px;
+        margin-right:-2px;
     }
 
     .division-digit-order{
@@ -4322,7 +4322,7 @@ function alignRedCalcBallsWithDivisionCard(container) {
     const horizontalRow = container.querySelector(".four-lists-horizontal-row");
     if(!horizontalRow) return;
 
-    const minBallGap = 2;
+    const minBallGap = -2;
     const blockWidth = 38;
 
     horizontalRow.style.paddingLeft = "0px";
