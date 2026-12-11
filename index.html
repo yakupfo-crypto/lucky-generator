@@ -2945,7 +2945,7 @@ function findFourNonBlueRuns(group,rowNumber) {
     );
 
     let pendingColumns = [];
-    let previousBlue = false;
+    let previousNonBlue = false;
 
     for(let index = 0; index < totalColumns; index++) {
         const set = group.sets[index];
@@ -2956,7 +2956,7 @@ function findFourNonBlueRuns(group,rowNumber) {
             set.numbers.length < rowNumber
         ) {
             pendingColumns = [];
-            previousBlue = false;
+            previousNonBlue = false;
             continue;
         }
 
@@ -2966,7 +2966,7 @@ function findFourNonBlueRuns(group,rowNumber) {
 
         if(!Number.isFinite(selectedBallNumber)) {
             pendingColumns = [];
-            previousBlue = false;
+            previousNonBlue = false;
             continue;
         }
 
@@ -2974,19 +2974,19 @@ function findFourNonBlueRuns(group,rowNumber) {
 
         const columnNumber = index + 100;
 
-        if(isBlue) {
+        if(!isBlue) {
 
             if(
-                previousBlue &&
+                previousNonBlue &&
                 pendingColumns.length === 4
             ) {
                 matchingGroups.push([...pendingColumns]);
             }
 
             pendingColumns = [];
-            previousBlue = true;
+            previousNonBlue = true;
 
-        } else if(previousBlue) {
+        } else if(previousNonBlue) {
 
             pendingColumns.push(columnNumber);
         }
@@ -5031,12 +5031,12 @@ function renderFourGapAnalysisResults(data) {
 
     const title = document.createElement("b");
     title.textContent =
-        `Dört Mavi Olmayan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
+        `Dört Mavi Olan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
     card.appendChild(title);
 
     const explanation = document.createElement("p");
     explanation.textContent =
-        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi ${rowNumber} sıra numaralı balon arasında tam dört mavi olmayan ${rowNumber} sıra numaralı balon bulunursa, bu dört balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
+        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi olmayan ${rowNumber} sıra numaralı balon arasında tam dört mavi ${rowNumber} sıra numaralı balon bulunursa, bu dört balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
     card.appendChild(explanation);
 
     data.results.forEach((result,index) => {
@@ -5051,7 +5051,7 @@ function renderFourGapAnalysisResults(data) {
             const message = document.createElement("p");
             message.className = "four-gap-empty";
             message.textContent =
-                `İlk 1000 kolon içinde iki mavi ${rowNumber} sıra numaralı balon arasında tam olarak dört mavi olmayan ${rowNumber} sıra numaralı balon bulunamadı.`;
+                `İlk 1000 kolon içinde iki mavi olmayan ${rowNumber} sıra numaralı balon arasında tam olarak dört mavi ${rowNumber} sıra numaralı balon bulunamadı.`;
 
             card.appendChild(message);
             return;
