@@ -2977,7 +2977,7 @@ function findFourNonBlueRuns(group,rowNumber) {
 
             if(
                 previousBlue &&
-                pendingColumns.length === 4
+                pendingColumns.length === 5
             ) {
                 matchingGroups.push([...pendingColumns]);
             }
@@ -5029,12 +5029,12 @@ function renderFourGapAnalysisResults(data) {
 
     const title = document.createElement("b");
     title.textContent =
-        `Dört Mavi Olmayan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
+        `Beş Mavi Olmayan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
     card.appendChild(title);
 
     const explanation = document.createElement("p");
     explanation.textContent =
-        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi ${rowNumber} sıra numaralı balon arasında tam dört mavi olmayan ${rowNumber} sıra numaralı balon bulunursa, bu dört balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
+        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi ${rowNumber} sıra numaralı balon arasında tam beş mavi olmayan ${rowNumber} sıra numaralı balon bulunursa, bu beş balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
     card.appendChild(explanation);
 
     data.results.forEach((result,index) => {
@@ -5049,7 +5049,7 @@ function renderFourGapAnalysisResults(data) {
             const message = document.createElement("p");
             message.className = "four-gap-empty";
             message.textContent =
-                `İlk 1000 kolon içinde iki mavi ${rowNumber} sıra numaralı balon arasında tam olarak dört mavi olmayan ${rowNumber} sıra numaralı balon bulunamadı.`;
+                `İlk 1000 kolon içinde iki mavi ${rowNumber} sıra numaralı balon arasında tam olarak beş mavi olmayan ${rowNumber} sıra numaralı balon bulunamadı.`;
 
             card.appendChild(message);
             return;
