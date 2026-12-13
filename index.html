@@ -695,8 +695,8 @@ let batchDivisionAnalysisResults = null;
 let fourGapStateSaveQueue = Promise.resolve();
 let fourGapStateLoaded = false;
 
-const FOUR_GAP_DRAFT_ID = "fourGapComparisonState";
-const FOUR_GAP_STORAGE_KEY = "luckyGenerator_fourGapComparisonState_v1";
+const FOUR_GAP_DRAFT_ID = "fiveGapComparisonState";
+const FOUR_GAP_STORAGE_KEY = "luckyGenerator_fiveGapComparisonState_v1";
 
 function serializeFourGapState() {
     return {
@@ -2849,10 +2849,7 @@ async function renderMySetsList(reqId) {
         <h3>Kayıtlı Listelerim</h3>
         <div style="margin-bottom:15px;">
             <button id="btn-export-backup" class="secondary-btn">
-                Yedekle (JSON Dışa Aktar)
-            </button>
-            <button id="btn-import-backup" class="secondary-btn">
-                Yedek Yükle (JSON İçe Aktar)
+                Dışa aktar → Drive ( İndir)
             </button>
         </div>
     `;
@@ -2914,10 +2911,7 @@ async function renderMySetsList(reqId) {
         exportBackup
     );
 
-    getEl("btn-import-backup").addEventListener(
-        "click",
-        triggerImport
-    );
+
 }
 
 function findFourNonBlueRuns(group,rowNumber) {
