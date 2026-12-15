@@ -2659,9 +2659,9 @@ async function generateSets() {
                 (_,k) => k+1
             );
 
-            const n = secureShuffle([...mainPool])
-                .slice(0,per)
-                .sort((a,b) => a-b);
+            const n = secureShuffle(
+                secureShuffle([...mainPool]).slice(0,per)
+            );
 
             let j = [];
 
@@ -2977,7 +2977,7 @@ function findFourNonBlueRuns(group,rowNumber) {
 
             if(
                 previousBlue &&
-                pendingColumns.length === 5
+                pendingColumns.length === 4
             ) {
                 matchingGroups.push([...pendingColumns]);
             }
@@ -3299,7 +3299,7 @@ function createFourGapSelectionCard(groups) {
     const fifthDescription = document.createElement("p");
     fifthDescription.className = "fifth-gap-description";
     fifthDescription.textContent =
-        "Bölme sonucundaki ilk beş üç haneli sayı, bu listede kırmızı kolon numarası olarak aranır. Beşinci liste, yukarıda seçilen dört listeden farklı olmalıdır.";
+        "Bölme sonucundaki ilk dört üç haneli sayı, bu listede kırmızı kolon numarası olarak aranır. Beşinci liste, yukarıda seçilen dört listeden farklı olmalıdır.";
     card.appendChild(fifthDescription);
 
     const fifthSelect = document.createElement("select");
@@ -3509,7 +3509,7 @@ function getDivisionIntegerGroups(value) {
 }
 
 /*
-   Verilen ortalamanın ilk beş üç haneli grubunu beşinci listede arar.
+   Verilen ortalamanın ilk dört üç haneli grubunu beşinci listede arar.
    Her eşleşmede aynı gri sıra numarasındaki ana balon alınır.
 */
 function findFifthListMatches(average,fifthGroup,rowNumber) {
@@ -3524,7 +3524,7 @@ function findFifthListMatches(average,fifthGroup,rowNumber) {
 
     const groups = getDivisionIntegerGroups(average);
 
-    return groups.slice(0,5).map(groupNumber => {
+    return groups.slice(0,4).map(groupNumber => {
 
         if(!/^\d{3}$/.test(groupNumber)) {
             return {
@@ -4004,7 +4004,7 @@ function compute3DigitRedNumbersAverageAndFourListMatches(fifthMatches, selected
         : rawAvg.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 
     const redDivGroups = getDivisionIntegerGroups(redAverage);
-    const targetGroups = redDivGroups.slice(0, 5);
+    const targetGroups = redDivGroups.slice(0, 4);
 
     const fourListsMatches = (Array.isArray(selectedGroups) ? selectedGroups : []).map(group => {
         const listMatches = findFifthListMatches(redAverage, group, rowNumber);
@@ -4336,7 +4336,7 @@ function alignRedCalcBallsWithDivisionCard(container) {
 
     const rowRect = horizontalRow.getBoundingClientRect();
     const targetCenters = [];
-    for(let i = 0; i < Math.min(5, divGroups.length); i++) {
+    for(let i = 0; i < Math.min(4, divGroups.length); i++) {
         const ballEl = divGroups[i].querySelector(".division-transferred-ball") || divGroups[i];
         const r = ballEl.getBoundingClientRect();
         targetCenters.push(r.left + r.width / 2 - rowRect.left);
@@ -4699,7 +4699,7 @@ function createDivisionResultDisplay(
 
         const order = document.createElement("span");
         order.className = "division-digit-order";
-        order.textContent = index < 5 ? String(index + 1) : "";
+        order.textContent = index < 4 ? String(index + 1) : "";
 
         const digits = document.createElement("span");
         digits.className = "division-digit-value";
@@ -4707,7 +4707,7 @@ function createDivisionResultDisplay(
 
         groupElement.append(order,digits);
 
-        if(index < 5) {
+        if(index < 4) {
             const match = fifthMatches[index];
 
             groupElement.appendChild(
@@ -4759,7 +4759,7 @@ function createDivisionResultDisplay(
 /*
    Tek ve çift sayı dizilerini son rakamlarına göre ayırır.
    Her grubun adet, toplam ve ortalaması bağımsız hesaplanır.
-   Her ortalamanın ilk beş üç haneli grubu beşinci listede
+   Her ortalamanın ilk dört üç haneli grubu beşinci listede
    aynı gri sıra numarası kullanılarak ayrı ayrı aranır.
 */
 function renderParityResults(allSequences,fifthGroup,rowNumber) {
@@ -5029,12 +5029,12 @@ function renderFourGapAnalysisResults(data) {
 
     const title = document.createElement("b");
     title.textContent =
-        `Beş Mavi Olmayan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
+        `Dört Mavi Olmayan Balonun Kolon Numaraları - Gri Sıra ${rowNumber}`;
     card.appendChild(title);
 
     const explanation = document.createElement("p");
     explanation.textContent =
-        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi ${rowNumber} sıra numaralı balon arasında tam beş mavi olmayan ${rowNumber} sıra numaralı balon bulunursa, bu dört balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
+        `Her listede yalnızca gri renkli ${rowNumber} numaralı ana balon incelenir. Tarama 1. kolondan 1000. kolona kadar yapılır. Dört listede de aynı sıra numarası kendi satırında değerlendirilir; farklı sıra numaraları birbirine karıştırılmaz. İki mavi ${rowNumber} sıra numaralı balon arasında tam dört mavi olmayan ${rowNumber} sıra numaralı balon bulunursa, bu dört balonun kırmızı kolon numaraları yan yana gösterilir. Her yeni eşleşme ayrı bir satırda, önceki satırın altında gösterilir.`;
     card.appendChild(explanation);
 
     data.results.forEach((result,index) => {
@@ -5049,7 +5049,7 @@ function renderFourGapAnalysisResults(data) {
             const message = document.createElement("p");
             message.className = "four-gap-empty";
             message.textContent =
-                `İlk 1000 kolon içinde iki mavi ${rowNumber} sıra numaralı balon arasında tam olarak beş mavi olmayan ${rowNumber} sıra numaralı balon bulunamadı.`;
+                `İlk 1000 kolon içinde iki mavi ${rowNumber} sıra numaralı balon arasında tam olarak dört mavi olmayan ${rowNumber} sıra numaralı balon bulunamadı.`;
 
             card.appendChild(message);
             return;
