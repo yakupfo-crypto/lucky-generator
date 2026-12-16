@@ -830,7 +830,7 @@ function escapeHTML(str) {
  * Bu fonksiyon global kapsamda tanımlanmıştır. Böylece
  * window.onload içindeki olay dinleyicisi fonksiyona erişebilir.
  */
-function applyBulkResultNumbers(silentEmpty = false) {
+function applyBulkResultNumbers() {
     if (
         !panelDraft ||
         !panelSelectionLimits ||
@@ -838,21 +838,19 @@ function applyBulkResultNumbers(silentEmpty = false) {
         String(history.state?.groupId) !== panelDraftGroupId ||
         history.state?.page !== "panel"
     ) {
-        return false;
+        return;
     }
 
     const textarea = getEl("bulkResultNumbers");
     const status = getEl("bulk-result-status");
 
-    if (!textarea || !status) return false;
+    if (!textarea || !status) return;
 
     const raw = textarea.value.trim();
 
     if (!raw) {
-        if (!silentEmpty) {
-            status.textContent = "Lütfen sayı listesini yapıştırın.";
-        }
-        return silentEmpty ? true : false;
+        status.textContent = "Lütfen sayı listesini yapıştırın.";
+        return;
     }
 
     /*
@@ -870,7 +868,7 @@ function applyBulkResultNumbers(silentEmpty = false) {
         if (!/^\d+$/.test(token)) {
             status.textContent =
                 `Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            return false;
+            return;
         }
 
         const value = Number(token);
@@ -878,7 +876,7 @@ function applyBulkResultNumbers(silentEmpty = false) {
         if (!Number.isSafeInteger(value) || value < 1) {
             status.textContent =
                 `Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            return false;
+            return;
         }
 
         values.push(value);
@@ -888,19 +886,18 @@ function applyBulkResultNumbers(silentEmpty = false) {
 
     const mainMax = panelSelectionLimits.max;
 
-    const mainValues = uniqueValues.filter(
+    const coloredCount = uniqueValues.filter(
         value => value <= mainMax
-    );
+    ).length;
 
     const outOfRangeValues = uniqueValues.filter(
         value => value > mainMax
     );
 
     /*
-     * Ana seçim listesini toplu yapıştırılan sayılara göre güncelle.
-     * Kaydetme sırasında mevcut perSet kuralı yine uygulanır.
+     * Toplu yapıştırılan tüm benzersiz sayıları ana sonuç listesine aktar.
      */
-    panelDraft.main = [...mainValues];
+    panelDraft.main = [...uniqueValues];
 
     /*
      * Yalnızca ana sayı bölümündeki balonları güncelle.
@@ -924,7 +921,7 @@ function applyBulkResultNumbers(silentEmpty = false) {
     const messages = [];
 
     messages.push(
-        `${mainValues.length} ana sayı balonu renklendirildi.`
+        `Toplam ${uniqueValues.length} ana sayı kaydedilmek üzere hazırlandı (${coloredCount} balon renklendirildi).`
     );
 
     if (uniqueValues.length !== values.length) {
@@ -933,16 +930,11 @@ function applyBulkResultNumbers(silentEmpty = false) {
 
     if (outOfRangeValues.length > 0) {
         messages.push(
-            `Ana sayı aralığı (${mainMax}) dışında kalan sayılar: ${outOfRangeValues.join(", ")}.`
+            `Ana sayı aralığı (${mainMax}) dışındaki sayılar da eklendi: ${outOfRangeValues.join(", ")}.`
         );
     }
 
-    messages.push(
-        "Seçilen sayılar kayıt için uygun."
-    );
-
     status.textContent = messages.join(" ");
-    return true;
 }
 
 const CryptoEngine = {
@@ -1229,10 +1221,7 @@ const Validator = {
                 : [];
 
             const resultsMain =
-                validateNumberList(
-                    cleanNumberArray(data.results?.main),
-                    max
-                );
+                [...new Set(cleanNumberArray(data.results?.main))];
 
             const resultsJoker =
                 jokerMax > 0
@@ -1260,7 +1249,7 @@ const Validator = {
             const safePerSet = Math.min(perSet,max);
 
             const safeResultsMain =
-                resultsMain.slice(0,max);
+                resultsMain;
 
             const safeResultsJoker =
                 jokerMax > 0
@@ -2210,7 +2199,7 @@ window.onload = async () => {
     /* Toplu yapıştırma düğmesinin olay dinleyicisi */
     getEl("btn-apply-bulk-results").addEventListener(
         "click",
-        () => applyBulkResultNumbers(false)
+        applyBulkResultNumbers
     );
 
     getEl("import-file-input").addEventListener(
@@ -5105,26 +5094,21 @@ async function renderViewGroup(group,reqId) {
         countsLines.push(`Joker: ${jokerCount} adet`);
     }
 
-    const resultLines = [
-        hasRes
-            ? 'Ana: ' +
-                [...group.results.main]
-                    .sort((a,b) => a-b)
-                    .join(', ')
-            : 'Girilmedi'
-    ];
-    if (group.jokerPerSet > 0) {
-        resultLines.push(
-            'Joker: ' +
-            (
-                group.results.joker.length
-                    ? [...group.results.joker]
-                        .sort((a,b) => a-b)
-                        .join(', ')
-                    : '-'
-            )
-        );
-    }
+    const mainResultLine = hasRes
+        ? 'Ana: ' + (
+            group.results.main.length
+                ? [...group.results.main].sort((a,b) => a-b).join(', ')
+                : '-'
+        )
+        : 'Girilmedi';
+
+    const jokerResultLine = group.jokerPerSet > 0
+        ? '<br>Joker: ' + (
+            group.results.joker.length
+                ? [...group.results.joker].sort((a,b) => a-b).join(', ')
+                : '-'
+        )
+        : '';
 
     resCard.innerHTML =
         `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;">
@@ -5134,7 +5118,7 @@ async function renderViewGroup(group,reqId) {
             </div>
         </div>
         <div style="margin:10px 0;font-family:monospace;background:#f0f0f0;padding:8px 10px;border-radius:4px;">
-            ${resultLines.join('<br>')}
+            ${mainResultLine}${jokerResultLine}
         </div>`;
 
     const openBtn = document.createElement("button");
@@ -5550,15 +5534,31 @@ async function confirmResult() {
         return;
     }
 
-    const bulkTextareaCheck = getEl("bulkResultNumbers");
-    if (bulkTextareaCheck && bulkTextareaCheck.value.trim() !== "") {
-        const appliedOk = applyBulkResultNumbers(false);
-        if (!appliedOk) {
-            return;
+    const bulkTextareaEl = getEl("bulkResultNumbers");
+    const bulkRawText = bulkTextareaEl ? bulkTextareaEl.value.trim() : "";
+    let mainSelection = [...panelDraft.main];
+
+    if (bulkRawText) {
+        const tokens = bulkRawText.split(/[\s,;]+/).filter(Boolean);
+        const parsedValues = [];
+
+        for (const token of tokens) {
+            if (!/^\d+$/.test(token)) {
+                alert(`Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`);
+                return;
+            }
+            const numVal = Number(token);
+            if (!Number.isSafeInteger(numVal) || numVal < 1) {
+                alert(`Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`);
+                return;
+            }
+            parsedValues.push(numVal);
         }
+
+        mainSelection = [...new Set(parsedValues)];
+        panelDraft.main = [...mainSelection];
     }
 
-    const mainSelection = [...panelDraft.main];
     const jokerSelection = [...panelDraft.joker];
 
     try {
@@ -5577,13 +5577,6 @@ async function confirmResult() {
             throw new Error(
                 "Liste başka bir sekmede değiştirilmiş. Eski seçimler kaydedilmedi. Listeyi yeniden açıp kontrol edin."
             );
-        }
-
-        if(mainSelection.length > group.max) {
-            alert(
-                `En fazla ${group.max} ana sayı seçebilirsiniz.`
-            );
-            return;
         }
 
         if(group.jokerMax > 0 && jokerSelection.length > group.jokerMax) {
