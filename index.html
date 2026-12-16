@@ -935,17 +935,9 @@ function applyBulkResultNumbers() {
         );
     }
 
-    const requiredMainCount = panelSelectionLimits.main;
-
-    if (mainValues.length !== requiredMainCount) {
-        messages.push(
-            `Kaydetmek için tam ${requiredMainCount} ana sayı seçilmelidir.`
-        );
-    } else {
-        messages.push(
-            "Ana sayı adedi kayıt için uygun."
-        );
-    }
+    messages.push(
+        "Seçilen ana sayılar kaydetmek için hazır."
+    );
 
     status.textContent = messages.join(" ");
 }
@@ -1265,7 +1257,7 @@ const Validator = {
             const safePerSet = Math.min(perSet,max);
 
             const safeResultsMain =
-                resultsMain.slice(0,safePerSet);
+                resultsMain;
 
             const safeResultsJoker =
                 safeJokerPerSet > 0
@@ -5430,12 +5422,8 @@ function toggleResult(el,id,val,isJoker) {
         list.splice(index,1);
         el.classList.remove("result-selected");
     } else {
-        if(list.length >= limit) {
-            alert(
-                isJoker
-                    ? `En fazla ${limit} joker sayısı seçebilirsiniz!`
-                    : `En fazla ${limit} ana sayı seçebilirsiniz!`
-            );
+        if(isJoker && list.length >= limit) {
+            alert(`En fazla ${limit} joker sayısı seçebilirsiniz!`);
             return;
         }
 
@@ -5447,7 +5435,7 @@ function toggleResult(el,id,val,isJoker) {
 
     if (status) {
         status.textContent =
-            `Ana sayı seçimi: ${panelDraft.main.length}/${panelSelectionLimits.main}. ` +
+            `Ana sayı seçimi: ${panelDraft.main.length} adet. ` +
             `Joker sayı seçimi: ${panelDraft.joker.length}/${panelSelectionLimits.joker}.`;
     }
 }
@@ -5577,16 +5565,7 @@ async function confirmResult() {
             );
         }
 
-        const requiredMainCount = group.perSet;
         const requiredJokerCount = group.jokerPerSet;
-
-        if(mainSelection.length !== requiredMainCount) {
-            alert(
-                `Tamamlamak için tam ${requiredMainCount} ana sayı seçmelisiniz. ` +
-                `Şu anda ${mainSelection.length} ana sayı seçtiniz.`
-            );
-            return;
-        }
 
         if(jokerSelection.length !== requiredJokerCount) {
             alert(
