@@ -2659,9 +2659,9 @@ async function generateSets() {
                 (_,k) => k+1
             );
 
-            const n = secureShuffle([...mainPool])
-                .slice(0,per)
-                .sort((a,b) => a-b);
+            const n = secureShuffle(
+                secureShuffle([...mainPool]).slice(0,per)
+            );
 
             let j = [];
 
