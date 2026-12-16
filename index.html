@@ -830,7 +830,8 @@ function escapeHTML(str) {
  * Bu fonksiyon global kapsamda tanımlanmıştır. Böylece
  * window.onload içindeki olay dinleyicisi fonksiyona erişebilir.
  */
-function applyBulkResultNumbers() {
+function applyBulkResultNumbers(options = {}) {
+    const isSilent = Boolean(options && options.silent);
     if (
         !panelDraft ||
         !panelSelectionLimits ||
@@ -838,19 +839,21 @@ function applyBulkResultNumbers() {
         String(history.state?.groupId) !== panelDraftGroupId ||
         history.state?.page !== "panel"
     ) {
-        return;
+        return false;
     }
 
     const textarea = getEl("bulkResultNumbers");
     const status = getEl("bulk-result-status");
 
-    if (!textarea || !status) return;
+    if (!textarea || !status) return false;
 
     const raw = textarea.value.trim();
 
     if (!raw) {
-        status.textContent = "Lütfen sayı listesini yapıştırın.";
-        return;
+        if (!isSilent) {
+            status.textContent = "Lütfen sayı listesini yapıştırın.";
+        }
+        return false;
     }
 
     /*
@@ -866,17 +869,19 @@ function applyBulkResultNumbers() {
 
     for (const token of tokens) {
         if (!/^\d+$/.test(token)) {
-            status.textContent =
-                `Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            return;
+            const msg = `Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`;
+            status.textContent = msg;
+            if (isSilent) alert(msg);
+            return false;
         }
 
         const value = Number(token);
 
         if (!Number.isSafeInteger(value) || value < 1) {
-            status.textContent =
-                `Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            return;
+            const msg = `Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`;
+            status.textContent = msg;
+            if (isSilent) alert(msg);
+            return false;
         }
 
         values.push(value);
@@ -940,6 +945,7 @@ function applyBulkResultNumbers() {
     );
 
     status.textContent = messages.join(" ");
+    return true;
 }
 
 const CryptoEngine = {
@@ -2207,7 +2213,7 @@ window.onload = async () => {
     /* Toplu yapıştırma düğmesinin olay dinleyicisi */
     getEl("btn-apply-bulk-results").addEventListener(
         "click",
-        applyBulkResultNumbers
+        () => applyBulkResultNumbers()
     );
 
     getEl("import-file-input").addEventListener(
@@ -5109,7 +5115,7 @@ async function renderViewGroup(group,reqId) {
                 ${countsLines.join('<br>')}
             </div>
         </div>
-        <div style="margin:10px 0;font-family:monospace;background:#f0f0f0;padding:5px;border-radius:4px;">
+        <div style="margin:10px 0;font-family:monospace;background:#f0f0f0;padding:8px 10px;border-radius:4px;">
             ${
                 hasRes
                     ? 'Ana: ' +
@@ -5117,11 +5123,9 @@ async function renderViewGroup(group,reqId) {
                             .sort((a,b) => a-b)
                             .join(', ')
                     : 'Girilmedi'
-            }
-            <br>
-            ${
+            }${
                 group.jokerPerSet > 0
-                    ? 'Joker: ' +
+                    ? '<br>Joker: ' +
                         (
                             group.results.joker.length
                                 ? [...group.results.joker]
@@ -5544,6 +5548,14 @@ async function confirmResult() {
         String(history.state?.groupId) !== id
     ) {
         return;
+    }
+
+    const bulkTextareaEl = getEl("bulkResultNumbers");
+    if (bulkTextareaEl && bulkTextareaEl.value.trim() !== "") {
+        const applied = applyBulkResultNumbers({ silent: true });
+        if (!applied) {
+            return;
+        }
     }
 
     const mainSelection = [...panelDraft.main];
