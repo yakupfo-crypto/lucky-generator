@@ -830,8 +830,7 @@ function escapeHTML(str) {
  * Bu fonksiyon global kapsamda tanımlanmıştır. Böylece
  * window.onload içindeki olay dinleyicisi fonksiyona erişebilir.
  */
-function applyBulkResultNumbers(options = {}) {
-    const isSilent = Boolean(options && options.silent);
+function applyBulkResultNumbers(silentEmpty = false) {
     if (
         !panelDraft ||
         !panelSelectionLimits ||
@@ -850,10 +849,10 @@ function applyBulkResultNumbers(options = {}) {
     const raw = textarea.value.trim();
 
     if (!raw) {
-        if (!isSilent) {
+        if (!silentEmpty) {
             status.textContent = "Lütfen sayı listesini yapıştırın.";
         }
-        return false;
+        return silentEmpty ? true : false;
     }
 
     /*
@@ -869,18 +868,16 @@ function applyBulkResultNumbers(options = {}) {
 
     for (const token of tokens) {
         if (!/^\d+$/.test(token)) {
-            const msg = `Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            status.textContent = msg;
-            if (isSilent) alert(msg);
+            status.textContent =
+                `Geçersiz değer: "${token}". Yalnızca pozitif tam sayılar girin.`;
             return false;
         }
 
         const value = Number(token);
 
         if (!Number.isSafeInteger(value) || value < 1) {
-            const msg = `Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`;
-            status.textContent = msg;
-            if (isSilent) alert(msg);
+            status.textContent =
+                `Geçersiz sayı: "${token}". Yalnızca pozitif tam sayılar girin.`;
             return false;
         }
 
@@ -2213,7 +2210,7 @@ window.onload = async () => {
     /* Toplu yapıştırma düğmesinin olay dinleyicisi */
     getEl("btn-apply-bulk-results").addEventListener(
         "click",
-        () => applyBulkResultNumbers()
+        () => applyBulkResultNumbers(false)
     );
 
     getEl("import-file-input").addEventListener(
@@ -5108,6 +5105,27 @@ async function renderViewGroup(group,reqId) {
         countsLines.push(`Joker: ${jokerCount} adet`);
     }
 
+    const resultLines = [
+        hasRes
+            ? 'Ana: ' +
+                [...group.results.main]
+                    .sort((a,b) => a-b)
+                    .join(', ')
+            : 'Girilmedi'
+    ];
+    if (group.jokerPerSet > 0) {
+        resultLines.push(
+            'Joker: ' +
+            (
+                group.results.joker.length
+                    ? [...group.results.joker]
+                        .sort((a,b) => a-b)
+                        .join(', ')
+                    : '-'
+            )
+        );
+    }
+
     resCard.innerHTML =
         `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;">
             <b style="margin-bottom:0;">Çıkan Sonuçlar:</b>
@@ -5116,25 +5134,7 @@ async function renderViewGroup(group,reqId) {
             </div>
         </div>
         <div style="margin:10px 0;font-family:monospace;background:#f0f0f0;padding:8px 10px;border-radius:4px;">
-            ${
-                hasRes
-                    ? 'Ana: ' +
-                        [...group.results.main]
-                            .sort((a,b) => a-b)
-                            .join(', ')
-                    : 'Girilmedi'
-            }${
-                group.jokerPerSet > 0
-                    ? '<br>Joker: ' +
-                        (
-                            group.results.joker.length
-                                ? [...group.results.joker]
-                                    .sort((a,b) => a-b)
-                                    .join(', ')
-                                : '-'
-                        )
-                    : ''
-            }
+            ${resultLines.join('<br>')}
         </div>`;
 
     const openBtn = document.createElement("button");
@@ -5550,10 +5550,10 @@ async function confirmResult() {
         return;
     }
 
-    const bulkTextareaEl = getEl("bulkResultNumbers");
-    if (bulkTextareaEl && bulkTextareaEl.value.trim() !== "") {
-        const applied = applyBulkResultNumbers({ silent: true });
-        if (!applied) {
+    const bulkTextareaCheck = getEl("bulkResultNumbers");
+    if (bulkTextareaCheck && bulkTextareaCheck.value.trim() !== "") {
+        const appliedOk = applyBulkResultNumbers(false);
+        if (!appliedOk) {
             return;
         }
     }
