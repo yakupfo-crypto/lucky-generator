@@ -936,7 +936,7 @@ function applyBulkResultNumbers() {
     }
 
     messages.push(
-        "Seçilen ana sayılar kaydetmek için hazır."
+        "Seçilen sayılar kayıt için uygun."
     );
 
     status.textContent = messages.join(" ");
@@ -1257,11 +1257,11 @@ const Validator = {
             const safePerSet = Math.min(perSet,max);
 
             const safeResultsMain =
-                resultsMain;
+                resultsMain.slice(0,max);
 
             const safeResultsJoker =
-                safeJokerPerSet > 0
-                    ? resultsJoker.slice(0,safeJokerPerSet)
+                jokerMax > 0
+                    ? resultsJoker.slice(0,jokerMax)
                     : [];
 
             const safeId =
@@ -2651,9 +2651,9 @@ async function generateSets() {
                 (_,k) => k+1
             );
 
-            const n = secureShuffle(
-                secureShuffle([...mainPool]).slice(0,per)
-            );
+            const n = secureShuffle([...mainPool])
+                .slice(0,per)
+                .sort((a,b) => a-b);
 
             let j = [];
 
@@ -5406,13 +5406,11 @@ function toggleResult(el,id,val,isJoker) {
         ? panelDraft.joker
         : panelDraft.main;
 
-    const limit = isJoker
-        ? panelSelectionLimits.joker
-        : panelSelectionLimits.main;
-
     const max = isJoker
         ? panelSelectionLimits.jokerMax
         : panelSelectionLimits.max;
+
+    const limit = max;
 
     if(val < 1 || val > max) return;
 
@@ -5422,8 +5420,12 @@ function toggleResult(el,id,val,isJoker) {
         list.splice(index,1);
         el.classList.remove("result-selected");
     } else {
-        if(isJoker && list.length >= limit) {
-            alert(`En fazla ${limit} joker sayısı seçebilirsiniz!`);
+        if(list.length >= limit) {
+            alert(
+                isJoker
+                    ? `En fazla ${limit} joker sayısı seçebilirsiniz!`
+                    : `En fazla ${limit} ana sayı seçebilirsiniz!`
+            );
             return;
         }
 
@@ -5436,7 +5438,7 @@ function toggleResult(el,id,val,isJoker) {
     if (status) {
         status.textContent =
             `Ana sayı seçimi: ${panelDraft.main.length} adet. ` +
-            `Joker sayı seçimi: ${panelDraft.joker.length}/${panelSelectionLimits.joker}.`;
+            `Joker sayı seçimi: ${panelDraft.joker.length} adet.`;
     }
 }
 
@@ -5565,12 +5567,16 @@ async function confirmResult() {
             );
         }
 
-        const requiredJokerCount = group.jokerPerSet;
-
-        if(jokerSelection.length !== requiredJokerCount) {
+        if(mainSelection.length > group.max) {
             alert(
-                `Tamamlamak için tam ${requiredJokerCount} joker sayısı seçmelisiniz. ` +
-                `Şu anda ${jokerSelection.length} joker sayısı seçtiniz.`
+                `En fazla ${group.max} ana sayı seçebilirsiniz.`
+            );
+            return;
+        }
+
+        if(group.jokerMax > 0 && jokerSelection.length > group.jokerMax) {
+            alert(
+                `En fazla ${group.jokerMax} joker sayısı seçebilirsiniz.`
             );
             return;
         }
