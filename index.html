@@ -930,13 +930,9 @@ function applyBulkResultNumbers() {
 
     if (outOfRangeValues.length > 0) {
         messages.push(
-            `Ana sayı aralığı (${mainMax}) dışında kalan sayılar da eklendi: ${outOfRangeValues.join(", ")}.`
+            `Ana sayı aralığı (${mainMax}) dışındaki sayılar da eklendi: ${outOfRangeValues.join(", ")}.`
         );
     }
-
-    messages.push(
-        "Seçilen ana sayılar kaydetmek için hazır."
-    );
 
     status.textContent = messages.join(" ");
 }
@@ -1256,8 +1252,8 @@ const Validator = {
                 resultsMain;
 
             const safeResultsJoker =
-                safeJokerPerSet > 0
-                    ? resultsJoker.slice(0,safeJokerPerSet)
+                jokerMax > 0
+                    ? resultsJoker.slice(0,jokerMax)
                     : [];
 
             const safeId =
@@ -5585,12 +5581,9 @@ async function confirmResult() {
             );
         }
 
-        const requiredJokerCount = group.jokerPerSet;
-
-        if(jokerSelection.length !== requiredJokerCount) {
+        if(group.jokerMax > 0 && jokerSelection.length > group.jokerMax) {
             alert(
-                `Tamamlamak için tam ${requiredJokerCount} joker sayısı seçmelisiniz. ` +
-                `Şu anda ${jokerSelection.length} joker sayısı seçtiniz.`
+                `En fazla ${group.jokerMax} joker sayısı seçebilirsiniz.`
             );
             return;
         }
