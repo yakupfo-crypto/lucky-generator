@@ -2978,6 +2978,56 @@ function findFourNonBlueRuns(group,rowNumber) {
     return matchingGroups;
 }
 
+function findAllNonBlueColumnNumbers(group,rowNumber) {
+    const nonBlueColumns = [];
+
+    if(
+        !group ||
+        !Array.isArray(group.sets) ||
+        !group.results ||
+        !Array.isArray(group.results.main) ||
+        !Number.isInteger(rowNumber) ||
+        rowNumber < 1
+    ) {
+        return nonBlueColumns;
+    }
+
+    const resultNumbers = new Set(
+        group.results.main.map(Number)
+    );
+
+    const totalColumns = Math.min(
+        group.sets.length,
+        1000
+    );
+
+    for(let index = 0; index < totalColumns; index++) {
+        const set = group.sets[index];
+
+        if(
+            !set ||
+            !Array.isArray(set.numbers) ||
+            set.numbers.length < rowNumber
+        ) {
+            continue;
+        }
+
+        const selectedBallNumber = Number(
+            set.numbers[rowNumber - 1]
+        );
+
+        if(!Number.isFinite(selectedBallNumber)) {
+            continue;
+        }
+
+        if(!resultNumbers.has(selectedBallNumber)) {
+            nonBlueColumns.push(index + 100);
+        }
+    }
+
+    return nonBlueColumns;
+}
+
 
 async function resetFourGapComparisonSection() {
     if (isProcessing) return;
@@ -3730,7 +3780,8 @@ async function runFourSelectedListsAnalysis() {
             id:String(group.id),
             name:group.name,
             rowNumber,
-            matches:findFourNonBlueRuns(group,rowNumber)
+            matches:findFourNonBlueRuns(group,rowNumber),
+            nonBlueColumns:findAllNonBlueColumnNumbers(group,rowNumber)
         }));
 
         const allSequences = [];
@@ -5051,6 +5102,57 @@ function renderFourGapAnalysisResults(data) {
             card.appendChild(row);
         });
     });
+
+    const nonBlueCard = document.createElement("div");
+    nonBlueCard.className = "four-gap-card";
+    nonBlueCard.style.marginTop = "18px";
+    nonBlueCard.style.border = "1px solid #ef9a9a";
+    nonBlueCard.style.background = "#fff9f9";
+
+    const nonBlueTitle = document.createElement("b");
+    nonBlueTitle.style.color = "#d32f2f";
+    nonBlueTitle.textContent =
+        `Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları - Gri Sıra ${rowNumber}`;
+    nonBlueCard.appendChild(nonBlueTitle);
+
+    const nonBlueDesc = document.createElement("p");
+    nonBlueDesc.style.fontSize = "13px";
+    nonBlueDesc.style.color = "#555";
+    nonBlueDesc.textContent =
+        `Aşağıda seçilen her listede gri sıra numarası ${rowNumber} olan ve mavi olmayan tüm balonların kırmızı kolon numaraları sırayla listelenmiştir.`;
+    nonBlueCard.appendChild(nonBlueDesc);
+
+    data.results.forEach((result,index) => {
+        const listTitle = document.createElement("div");
+        listTitle.className = "four-gap-list-title";
+        listTitle.textContent =
+            `${index + 1}. Liste: ${result.name} (${Array.isArray(result.nonBlueColumns) ? result.nonBlueColumns.length : 0} adet)`;
+        nonBlueCard.appendChild(listTitle);
+
+        if(!Array.isArray(result.nonBlueColumns) || result.nonBlueColumns.length === 0) {
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "four-gap-empty";
+            emptyMsg.textContent =
+                `Bu listede gri ${rowNumber} sıra numaralı mavi olmayan balon bulunamadı.`;
+            nonBlueCard.appendChild(emptyMsg);
+        } else {
+            const numBox = document.createElement("div");
+            numBox.style.color = "#f44336";
+            numBox.style.fontFamily = "monospace";
+            numBox.style.fontSize = "15px";
+            numBox.style.fontWeight = "bold";
+            numBox.style.lineHeight = "1.7";
+            numBox.style.overflowWrap = "anywhere";
+            numBox.style.padding = "8px 10px";
+            numBox.style.background = "#fff";
+            numBox.style.border = "1px solid #ffcdd2";
+            numBox.style.borderRadius = "6px";
+            numBox.textContent = result.nonBlueColumns.join(", ");
+            nonBlueCard.appendChild(numBox);
+        }
+    });
+
+    card.appendChild(nonBlueCard);
 
     /*
        Tek ve çift sayı dizilerini mevcut analiz sonuçlarının
