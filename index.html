@@ -2833,7 +2833,7 @@ async function renderMySetsList(reqId) {
         <h3>Kayıtlı Listelerim</h3>
         <div style="margin-bottom:15px;">
             <button id="btn-export-backup" class="secondary-btn">
-                Yedekle (JSON Dışa Aktar)
+                Dışa aktar → Drive ( İndir)
             </button>
             <button id="btn-import-backup" class="secondary-btn">
                 Yedek Yükle (JSON İçe Aktar)
@@ -4971,6 +4971,47 @@ function renderParityResults(allSequences,fifthGroup,rowNumber) {
     return card;
 }
 
+
+function computeUniqueNonBlueRedSummary(results) {
+    const seen = new Set();
+    const uniqueNumbers = [];
+
+    (Array.isArray(results) ? results : []).forEach(result => {
+        const cols = Array.isArray(result?.nonBlueColumns) ? result.nonBlueColumns : [];
+        cols.forEach(num => {
+            const n = Number(num);
+            if (!Number.isFinite(n)) return;
+            if (!seen.has(n)) {
+                seen.add(n);
+                uniqueNumbers.push(n);
+            }
+        });
+    });
+
+    const count = uniqueNumbers.length;
+    if (count === 0) {
+        return {
+            uniqueNumbers: [],
+            count: 0,
+            sum: 0,
+            average: null
+        };
+    }
+
+    const sum = uniqueNumbers.reduce((acc, val) => acc + val, 0);
+    const rawAvg = sum / count;
+    const average = Number.isInteger(rawAvg)
+        ? String(rawAvg)
+        : rawAvg.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+
+    return {
+        uniqueNumbers,
+        count,
+        sum,
+        average
+    };
+}
+
 function renderFourGapAnalysisResults(data) {
     const card = document.createElement("div");
     card.className = "four-gap-card four-gap-results";
@@ -5122,8 +5163,6 @@ function renderFourGapAnalysisResults(data) {
         `Aşağıda seçilen her listede gri sıra numarası ${rowNumber} olan ve mavi olmayan tüm balonların kırmızı kolon numaraları sırayla listelenmiştir.`;
     nonBlueCard.appendChild(nonBlueDesc);
 
-    const allNonBlueSets = [];
-
     data.results.forEach((result,index) => {
         const listTitle = document.createElement("div");
         listTitle.className = "four-gap-list-title";
@@ -5151,79 +5190,35 @@ function renderFourGapAnalysisResults(data) {
             numBox.style.borderRadius = "6px";
             numBox.textContent = result.nonBlueColumns.join(", ");
             nonBlueCard.appendChild(numBox);
-
-            allNonBlueSets.push(new Set(result.nonBlueColumns.map(Number).filter(Number.isFinite)));
         }
     });
 
-    const nonBlueCountMap = new Map();
-    allNonBlueSets.forEach(numSet => {
-        numSet.forEach(num => {
-            nonBlueCountMap.set(num, (nonBlueCountMap.get(num) || 0) + 1);
-        });
-    });
+    const uniqueSummary = computeUniqueNonBlueRedSummary(data.results || []);
+    const uniqueSummaryBox = document.createElement("div");
+    uniqueSummaryBox.id = "non-blue-unique-red-summary";
+    uniqueSummaryBox.style.marginTop = "14px";
+    uniqueSummaryBox.style.padding = "10px 12px";
+    uniqueSummaryBox.style.background = "#eaf3ff";
+    uniqueSummaryBox.style.border = "1px solid #90caf9";
+    uniqueSummaryBox.style.borderRadius = "8px";
+    uniqueSummaryBox.style.color = "#1976d2";
+    uniqueSummaryBox.style.fontFamily = "monospace";
+    uniqueSummaryBox.style.fontSize = "14px";
+    uniqueSummaryBox.style.fontWeight = "bold";
+    uniqueSummaryBox.style.lineHeight = "1.6";
+    uniqueSummaryBox.style.overflowWrap = "anywhere";
 
-    const commonUniqueNonBlue = Array.from(nonBlueCountMap.entries())
-        .filter(([, count]) => count >= 2)
-        .map(([num]) => num)
-        .sort((a, b) => a - b);
-
-    const commonBox = document.createElement("div");
-    commonBox.style.marginTop = "16px";
-    commonBox.style.padding = "12px";
-    commonBox.style.background = "#eaf3ff";
-    commonBox.style.border = "1px solid #90caf9";
-    commonBox.style.borderRadius = "8px";
-
-    const commonTitle = document.createElement("div");
-    commonTitle.className = "four-gap-list-title";
-    commonTitle.style.marginTop = "0";
-    commonTitle.textContent = `Ayrı Listelerdeki Benzer Kırmızı Numaralar (Tekil - ${commonUniqueNonBlue.length} adet)`;
-    commonBox.appendChild(commonTitle);
-
-    if(commonUniqueNonBlue.length === 0) {
-        const emptyCommon = document.createElement("p");
-        emptyCommon.className = "four-gap-empty";
-        emptyCommon.textContent = "Ayrı listelerde ortak (benzer) kırmızı numara bulunamadı.";
-        commonBox.appendChild(emptyCommon);
+    if (uniqueSummary.count === 0) {
+        uniqueSummaryBox.textContent =
+            "Tekil Kırmızı Numaralar: Eşleşen numara bulunamadı.";
     } else {
-        const commonNumsDiv = document.createElement("div");
-        commonNumsDiv.style.color = "#f44336";
-        commonNumsDiv.style.fontFamily = "monospace";
-        commonNumsDiv.style.fontSize = "15px";
-        commonNumsDiv.style.fontWeight = "bold";
-        commonNumsDiv.style.lineHeight = "1.7";
-        commonNumsDiv.style.overflowWrap = "anywhere";
-        commonNumsDiv.style.padding = "8px 10px";
-        commonNumsDiv.style.background = "#fff";
-        commonNumsDiv.style.border = "1px solid #ffcdd2";
-        commonNumsDiv.style.borderRadius = "6px";
-        commonNumsDiv.style.marginBottom = "10px";
-        commonNumsDiv.textContent = commonUniqueNonBlue.join(", ");
-        commonBox.appendChild(commonNumsDiv);
-
-        const commonSum = commonUniqueNonBlue.reduce((acc, val) => acc + val, 0);
-        const commonCount = commonUniqueNonBlue.length;
-        const commonRawAvg = commonSum / commonCount;
-        const commonAvgStr = Number.isInteger(commonRawAvg)
-            ? String(commonRawAvg)
-            : commonRawAvg.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-
-        const commonSumInfo = document.createElement("div");
-        commonSumInfo.className = "four-gap-average-detail";
-        commonSumInfo.style.color = "#222";
-        commonSumInfo.textContent = `Toplam: ${commonSum} | Adet: ${commonCount}`;
-        commonBox.appendChild(commonSumInfo);
-
-        const commonAvgInfo = document.createElement("div");
-        commonAvgInfo.className = "four-gap-average-value";
-        commonAvgInfo.style.fontSize = "20px";
-        commonAvgInfo.style.margin = "8px 0 4px";
-        commonAvgInfo.textContent = `Ortalama: ${commonSum} ÷ ${commonCount} = ${commonAvgStr}`;
-        commonBox.appendChild(commonAvgInfo);
+        uniqueSummaryBox.textContent =
+            `Tekil Kırmızı Numaralar: ${uniqueSummary.uniqueNumbers.join(", ")} | ` +
+            `Toplam: (${uniqueSummary.uniqueNumbers.join(" + ")}) = ${uniqueSummary.sum} | ` +
+            `Adet: ${uniqueSummary.count} | ` +
+            `Sonuç: ${uniqueSummary.sum} ÷ ${uniqueSummary.count} = ${uniqueSummary.average}`;
     }
-
-    nonBlueCard.appendChild(commonBox);
+    nonBlueCard.appendChild(uniqueSummaryBox);
 
     card.appendChild(nonBlueCard);
 
