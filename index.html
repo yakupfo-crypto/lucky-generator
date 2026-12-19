@@ -5122,6 +5122,8 @@ function renderFourGapAnalysisResults(data) {
         `Aşağıda seçilen her listede gri sıra numarası ${rowNumber} olan ve mavi olmayan tüm balonların kırmızı kolon numaraları sırayla listelenmiştir.`;
     nonBlueCard.appendChild(nonBlueDesc);
 
+    const allNonBlueSets = [];
+
     data.results.forEach((result,index) => {
         const listTitle = document.createElement("div");
         listTitle.className = "four-gap-list-title";
@@ -5149,78 +5151,76 @@ function renderFourGapAnalysisResults(data) {
             numBox.style.borderRadius = "6px";
             numBox.textContent = result.nonBlueColumns.join(", ");
             nonBlueCard.appendChild(numBox);
+
+            allNonBlueSets.push(new Set(result.nonBlueColumns.map(Number).filter(Number.isFinite)));
         }
     });
 
-    const allNonBlueNumbers = [];
-    (Array.isArray(data.results) ? data.results : []).forEach(result => {
-        if(Array.isArray(result.nonBlueColumns)) {
-            result.nonBlueColumns.forEach(num => {
-                const n = Number(num);
-                if(Number.isFinite(n)) {
-                    allNonBlueNumbers.push(n);
-                }
-            });
-        }
+    const nonBlueCountMap = new Map();
+    allNonBlueSets.forEach(numSet => {
+        numSet.forEach(num => {
+            nonBlueCountMap.set(num, (nonBlueCountMap.get(num) || 0) + 1);
+        });
     });
 
-    const commonBox = document.createElement("div");
-    commonBox.style.marginTop = "14px";
-    commonBox.style.padding = "10px 12px";
-    commonBox.style.background = "#fff";
-    commonBox.style.border = "1px solid #ef9a9a";
-    commonBox.style.borderRadius = "6px";
-
-    const commonTitle = document.createElement("div");
-    commonTitle.style.color = "#1976d2";
-    commonTitle.style.fontWeight = "bold";
-    commonTitle.style.fontSize = "15px";
-    commonTitle.style.marginBottom = "6px";
-    commonTitle.textContent = "Ayrı Listelerdeki Benzer (Ortak) Kırmızı Numaraların Toplamı ve Ortalaması";
-    commonBox.appendChild(commonTitle);
-
-    const freqMap = new Map();
-    allNonBlueNumbers.forEach(n => {
-        freqMap.set(n, (freqMap.get(n) || 0) + 1);
-    });
-
-    const similarNumbers = allNonBlueNumbers
-        .filter(n => (freqMap.get(n) || 0) > 1)
+    const commonUniqueNonBlue = Array.from(nonBlueCountMap.entries())
+        .filter(([, count]) => count >= 2)
+        .map(([num]) => num)
         .sort((a, b) => a - b);
 
-    if(similarNumbers.length === 0) {
-        const emptySim = document.createElement("p");
-        emptySim.className = "four-gap-empty";
-        emptySim.textContent = "Ayrı listeler arasında benzer (birden fazla listede geçen) kırmızı numara bulunamadı.";
-        commonBox.appendChild(emptySim);
+    const commonBox = document.createElement("div");
+    commonBox.style.marginTop = "16px";
+    commonBox.style.padding = "12px";
+    commonBox.style.background = "#eaf3ff";
+    commonBox.style.border = "1px solid #90caf9";
+    commonBox.style.borderRadius = "8px";
+
+    const commonTitle = document.createElement("div");
+    commonTitle.className = "four-gap-list-title";
+    commonTitle.style.marginTop = "0";
+    commonTitle.textContent = `Ayrı Listelerdeki Benzer Kırmızı Numaralar (Tekil - ${commonUniqueNonBlue.length} adet)`;
+    commonBox.appendChild(commonTitle);
+
+    if(commonUniqueNonBlue.length === 0) {
+        const emptyCommon = document.createElement("p");
+        emptyCommon.className = "four-gap-empty";
+        emptyCommon.textContent = "Ayrı listelerde ortak (benzer) kırmızı numara bulunamadı.";
+        commonBox.appendChild(emptyCommon);
     } else {
-        const simSum = similarNumbers.reduce((acc, val) => acc + val, 0);
-        const simCount = similarNumbers.length;
-        const simAvgRaw = simSum / simCount;
-        const simAvg = Number.isInteger(simAvgRaw)
-            ? String(simAvgRaw)
-            : simAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+        const commonNumsDiv = document.createElement("div");
+        commonNumsDiv.style.color = "#f44336";
+        commonNumsDiv.style.fontFamily = "monospace";
+        commonNumsDiv.style.fontSize = "15px";
+        commonNumsDiv.style.fontWeight = "bold";
+        commonNumsDiv.style.lineHeight = "1.7";
+        commonNumsDiv.style.overflowWrap = "anywhere";
+        commonNumsDiv.style.padding = "8px 10px";
+        commonNumsDiv.style.background = "#fff";
+        commonNumsDiv.style.border = "1px solid #ffcdd2";
+        commonNumsDiv.style.borderRadius = "6px";
+        commonNumsDiv.style.marginBottom = "10px";
+        commonNumsDiv.textContent = commonUniqueNonBlue.join(", ");
+        commonBox.appendChild(commonNumsDiv);
 
-        const simListDiv = document.createElement("div");
-        simListDiv.style.color = "#f44336";
-        simListDiv.style.fontFamily = "monospace";
-        simListDiv.style.fontSize = "15px";
-        simListDiv.style.fontWeight = "bold";
-        simListDiv.style.lineHeight = "1.7";
-        simListDiv.style.overflowWrap = "anywhere";
-        simListDiv.style.marginBottom = "8px";
-        simListDiv.textContent = `Benzer Numaralar (${simCount} adet): ${similarNumbers.join(" + ")}`;
-        commonBox.appendChild(simListDiv);
+        const commonSum = commonUniqueNonBlue.reduce((acc, val) => acc + val, 0);
+        const commonCount = commonUniqueNonBlue.length;
+        const commonRawAvg = commonSum / commonCount;
+        const commonAvgStr = Number.isInteger(commonRawAvg)
+            ? String(commonRawAvg)
+            : commonRawAvg.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 
-        const simCalcDiv = document.createElement("div");
-        simCalcDiv.style.color = "#d32f2f";
-        simCalcDiv.style.fontFamily = "monospace";
-        simCalcDiv.style.fontSize = "16px";
-        simCalcDiv.style.fontWeight = "bold";
-        simCalcDiv.style.lineHeight = "1.6";
-        simCalcDiv.style.overflowWrap = "anywhere";
-        simCalcDiv.textContent = `Sonuç: ${simSum} ÷ ${simCount} = ${simAvg}`;
-        commonBox.appendChild(simCalcDiv);
+        const commonSumInfo = document.createElement("div");
+        commonSumInfo.className = "four-gap-average-detail";
+        commonSumInfo.style.color = "#222";
+        commonSumInfo.textContent = `Toplam: ${commonSum} | Adet: ${commonCount}`;
+        commonBox.appendChild(commonSumInfo);
+
+        const commonAvgInfo = document.createElement("div");
+        commonAvgInfo.className = "four-gap-average-value";
+        commonAvgInfo.style.fontSize = "20px";
+        commonAvgInfo.style.margin = "8px 0 4px";
+        commonAvgInfo.textContent = `Ortalama: ${commonSum} ÷ ${commonCount} = ${commonAvgStr}`;
+        commonBox.appendChild(commonAvgInfo);
     }
 
     nonBlueCard.appendChild(commonBox);
