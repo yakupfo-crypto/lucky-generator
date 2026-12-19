@@ -1894,34 +1894,24 @@ async function deleteFromDB(id) {
 
 async function exportBackup() {
     try {
-        const groups = await getAllGroups();
+        const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
 
-        if(groups.length === 0) {
-            alert("Dışa aktarılacak kayıtlı veri bulunamadı.");
-            return;
-        }
-
-        const dataStr =
-            "data:text/json;charset=utf-8," +
-            encodeURIComponent(JSON.stringify(groups,null,2));
-
-        const downloadAnchor = document.createElement('a');
-
-        downloadAnchor.setAttribute("href",dataStr);
-
+        const downloadAnchor = document.createElement("a");
+        downloadAnchor.setAttribute("href", url);
         downloadAnchor.setAttribute(
             "download",
-            `LuckyGenerator_Yedek_${new Date().toISOString().slice(0,10)}.json`
+            `lucky_generator_pro_duzenli_v8_${new Date().toISOString().slice(0,10)}.html`
         );
 
         document.body.appendChild(downloadAnchor);
-
         downloadAnchor.click();
-
         downloadAnchor.remove();
 
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch(e) {
-        ErrorHandler.report("Export Error",e);
+        ErrorHandler.report("Export Error", e);
     }
 }
 
@@ -2833,7 +2823,7 @@ async function renderMySetsList(reqId) {
         <h3>Kayıtlı Listelerim</h3>
         <div style="margin-bottom:15px;">
             <button id="btn-export-backup" class="secondary-btn">
-                Dışa aktar → Drive ( İndir)
+                Dışa aktar → Drive (İndir)
             </button>
             <button id="btn-import-backup" class="secondary-btn">
                 Yedek Yükle (JSON İçe Aktar)
@@ -4971,43 +4961,37 @@ function renderParityResults(allSequences,fifthGroup,rowNumber) {
     return card;
 }
 
-
-function computeUniqueNonBlueRedSummary(results) {
-    const seen = new Set();
-    const uniqueNumbers = [];
-
-    (Array.isArray(results) ? results : []).forEach(result => {
-        const cols = Array.isArray(result?.nonBlueColumns) ? result.nonBlueColumns : [];
-        cols.forEach(num => {
-            const n = Number(num);
-            if (!Number.isFinite(n)) return;
-            if (!seen.has(n)) {
-                seen.add(n);
-                uniqueNumbers.push(n);
-            }
-        });
-    });
-
-    const count = uniqueNumbers.length;
-    if (count === 0) {
+function computeUniqueRedNumbersSummary(nonBlueColumns) {
+    const nums = (Array.isArray(nonBlueColumns) ? nonBlueColumns : [])
+        .map(Number)
+        .filter(n => Number.isSafeInteger(n) && n > 0);
+    const uniqueNums = [...new Set(nums)];
+    if (uniqueNums.length === 0) {
         return {
-            uniqueNumbers: [],
+            uniqueNums: [],
+            sum: 0n,
             count: 0,
-            sum: 0,
             average: null
         };
     }
-
-    const sum = uniqueNumbers.reduce((acc, val) => acc + val, 0);
-    const rawAvg = sum / count;
-    const average = Number.isInteger(rawAvg)
-        ? String(rawAvg)
-        : rawAvg.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-
+    let sum = 0n;
+    uniqueNums.forEach(n => {
+        sum += BigInt(n);
+    });
+    const count = uniqueNums.length;
+    const divisor = BigInt(count);
+    const scale = 1000000n;
+    const scaled = (sum * scale + divisor / 2n) / divisor;
+    const whole = scaled / scale;
+    const fraction = (scaled % scale)
+        .toString()
+        .padStart(6, "0")
+        .replace(/0+$/, "");
+    const average = fraction ? `${whole}.${fraction}` : whole.toString();
     return {
-        uniqueNumbers,
-        count,
+        uniqueNums,
         sum,
+        count,
         average
     };
 }
@@ -5177,6 +5161,8 @@ function renderFourGapAnalysisResults(data) {
                 `Bu listede gri ${rowNumber} sıra numaralı mavi olmayan balon bulunamadı.`;
             nonBlueCard.appendChild(emptyMsg);
         } else {
+            const summary = computeUniqueRedNumbersSummary(result.nonBlueColumns);
+
             const numBox = document.createElement("div");
             numBox.style.color = "#f44336";
             numBox.style.fontFamily = "monospace";
@@ -5188,37 +5174,25 @@ function renderFourGapAnalysisResults(data) {
             numBox.style.background = "#fff";
             numBox.style.border = "1px solid #ffcdd2";
             numBox.style.borderRadius = "6px";
-            numBox.textContent = result.nonBlueColumns.join(", ");
+            numBox.textContent = summary.uniqueNums.join(", ");
             nonBlueCard.appendChild(numBox);
+
+            const calcBox = document.createElement("div");
+            calcBox.style.color = "#1976d2";
+            calcBox.style.fontFamily = "monospace";
+            calcBox.style.fontSize = "14px";
+            calcBox.style.fontWeight = "bold";
+            calcBox.style.lineHeight = "1.6";
+            calcBox.style.overflowWrap = "anywhere";
+            calcBox.style.marginTop = "6px";
+            calcBox.style.padding = "6px 10px";
+            calcBox.style.background = "#f4f8fd";
+            calcBox.style.border = "1px solid #90caf9";
+            calcBox.style.borderRadius = "6px";
+            calcBox.textContent = `(${summary.uniqueNums.join(" + ")}) ÷ ${summary.count} = ${summary.average}`;
+            nonBlueCard.appendChild(calcBox);
         }
     });
-
-    const uniqueSummary = computeUniqueNonBlueRedSummary(data.results || []);
-    const uniqueSummaryBox = document.createElement("div");
-    uniqueSummaryBox.id = "non-blue-unique-red-summary";
-    uniqueSummaryBox.style.marginTop = "14px";
-    uniqueSummaryBox.style.padding = "10px 12px";
-    uniqueSummaryBox.style.background = "#eaf3ff";
-    uniqueSummaryBox.style.border = "1px solid #90caf9";
-    uniqueSummaryBox.style.borderRadius = "8px";
-    uniqueSummaryBox.style.color = "#1976d2";
-    uniqueSummaryBox.style.fontFamily = "monospace";
-    uniqueSummaryBox.style.fontSize = "14px";
-    uniqueSummaryBox.style.fontWeight = "bold";
-    uniqueSummaryBox.style.lineHeight = "1.6";
-    uniqueSummaryBox.style.overflowWrap = "anywhere";
-
-    if (uniqueSummary.count === 0) {
-        uniqueSummaryBox.textContent =
-            "Tekil Kırmızı Numaralar: Eşleşen numara bulunamadı.";
-    } else {
-        uniqueSummaryBox.textContent =
-            `Tekil Kırmızı Numaralar: ${uniqueSummary.uniqueNumbers.join(", ")} | ` +
-            `Toplam: (${uniqueSummary.uniqueNumbers.join(" + ")}) = ${uniqueSummary.sum} | ` +
-            `Adet: ${uniqueSummary.count} | ` +
-            `Sonuç: ${uniqueSummary.sum} ÷ ${uniqueSummary.count} = ${uniqueSummary.average}`;
-    }
-    nonBlueCard.appendChild(uniqueSummaryBox);
 
     card.appendChild(nonBlueCard);
 
