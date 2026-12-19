@@ -5152,6 +5152,79 @@ function renderFourGapAnalysisResults(data) {
         }
     });
 
+    const allNonBlueNumbers = [];
+    (Array.isArray(data.results) ? data.results : []).forEach(result => {
+        if(Array.isArray(result.nonBlueColumns)) {
+            result.nonBlueColumns.forEach(num => {
+                const n = Number(num);
+                if(Number.isFinite(n)) {
+                    allNonBlueNumbers.push(n);
+                }
+            });
+        }
+    });
+
+    const commonBox = document.createElement("div");
+    commonBox.style.marginTop = "14px";
+    commonBox.style.padding = "10px 12px";
+    commonBox.style.background = "#fff";
+    commonBox.style.border = "1px solid #ef9a9a";
+    commonBox.style.borderRadius = "6px";
+
+    const commonTitle = document.createElement("div");
+    commonTitle.style.color = "#1976d2";
+    commonTitle.style.fontWeight = "bold";
+    commonTitle.style.fontSize = "15px";
+    commonTitle.style.marginBottom = "6px";
+    commonTitle.textContent = "Ayrı Listelerdeki Benzer (Ortak) Kırmızı Numaraların Toplamı ve Ortalaması";
+    commonBox.appendChild(commonTitle);
+
+    const freqMap = new Map();
+    allNonBlueNumbers.forEach(n => {
+        freqMap.set(n, (freqMap.get(n) || 0) + 1);
+    });
+
+    const similarNumbers = allNonBlueNumbers
+        .filter(n => (freqMap.get(n) || 0) > 1)
+        .sort((a, b) => a - b);
+
+    if(similarNumbers.length === 0) {
+        const emptySim = document.createElement("p");
+        emptySim.className = "four-gap-empty";
+        emptySim.textContent = "Ayrı listeler arasında benzer (birden fazla listede geçen) kırmızı numara bulunamadı.";
+        commonBox.appendChild(emptySim);
+    } else {
+        const simSum = similarNumbers.reduce((acc, val) => acc + val, 0);
+        const simCount = similarNumbers.length;
+        const simAvgRaw = simSum / simCount;
+        const simAvg = Number.isInteger(simAvgRaw)
+            ? String(simAvgRaw)
+            : simAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+
+        const simListDiv = document.createElement("div");
+        simListDiv.style.color = "#f44336";
+        simListDiv.style.fontFamily = "monospace";
+        simListDiv.style.fontSize = "15px";
+        simListDiv.style.fontWeight = "bold";
+        simListDiv.style.lineHeight = "1.7";
+        simListDiv.style.overflowWrap = "anywhere";
+        simListDiv.style.marginBottom = "8px";
+        simListDiv.textContent = `Benzer Numaralar (${simCount} adet): ${similarNumbers.join(" + ")}`;
+        commonBox.appendChild(simListDiv);
+
+        const simCalcDiv = document.createElement("div");
+        simCalcDiv.style.color = "#d32f2f";
+        simCalcDiv.style.fontFamily = "monospace";
+        simCalcDiv.style.fontSize = "16px";
+        simCalcDiv.style.fontWeight = "bold";
+        simCalcDiv.style.lineHeight = "1.6";
+        simCalcDiv.style.overflowWrap = "anywhere";
+        simCalcDiv.textContent = `Sonuç: ${simSum} ÷ ${simCount} = ${simAvg}`;
+        commonBox.appendChild(simCalcDiv);
+    }
+
+    nonBlueCard.appendChild(commonBox);
+
     card.appendChild(nonBlueCard);
 
     /*
