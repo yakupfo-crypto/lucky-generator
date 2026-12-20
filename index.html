@@ -4981,7 +4981,11 @@ function computeCommonNonBlueRedNumbers(results) {
             sum: 0,
             count: 0,
             average: null,
-            averageText: "Hesaplanamadı"
+            averageText: "Hesaplanamadı",
+            nonCommonSum: 0,
+            nonCommonCount: 0,
+            nonCommonAverage: null,
+            nonCommonAverageText: "Hesaplanamadı"
         };
     }
 
@@ -5003,30 +5007,35 @@ function computeCommonNonBlueRedNumbers(results) {
     );
     const commonSet = new Set(commonNumbers);
 
-    const allUniqueNums = Array.from(new Set(
-        listSets.flatMap(entry => entry.numbers)
-    )).sort((a, b) => a - b);
+    const nonCommonNumbers = [];
+    results.forEach(r => {
+        const arr = Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns : [];
+        arr.forEach(n => {
+            const num = Number(n);
+            if (Number.isFinite(num) && !commonSet.has(num)) {
+                nonCommonNumbers.push(num);
+            }
+        });
+    });
+    nonCommonNumbers.sort((a, b) => a - b);
 
-    const nonCommonNumbers = allUniqueNums.filter(num => !commonSet.has(num));
+    const count = commonNumbers.length;
+    const sum = count > 0 ? commonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const avgRaw = count > 0 ? sum / count : null;
+    const averageText = count > 0
+        ? (Number.isInteger(avgRaw)
+            ? String(avgRaw)
+            : avgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak numara bulunamadı";
 
-    const count = nonCommonNumbers.length;
-    if (count === 0) {
-        return {
-            lists: listSets,
-            commonNumbers,
-            nonCommonNumbers: [],
-            sum: 0,
-            count: 0,
-            average: null,
-            averageText: "Ortak olmayan numara bulunamadı"
-        };
-    }
-
-    const sum = nonCommonNumbers.reduce((acc, v) => acc + v, 0);
-    const avgRaw = sum / count;
-    const averageText = Number.isInteger(avgRaw)
-        ? String(avgRaw)
-        : avgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+    const nonCommonCount = nonCommonNumbers.length;
+    const nonCommonSum = nonCommonCount > 0 ? nonCommonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const nonCommonAvgRaw = nonCommonCount > 0 ? nonCommonSum / nonCommonCount : null;
+    const nonCommonAverageText = nonCommonCount > 0
+        ? (Number.isInteger(nonCommonAvgRaw)
+            ? String(nonCommonAvgRaw)
+            : nonCommonAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak olmayan numara bulunamadı";
 
     return {
         lists: listSets,
@@ -5035,7 +5044,11 @@ function computeCommonNonBlueRedNumbers(results) {
         sum,
         count,
         average: avgRaw,
-        averageText
+        averageText,
+        nonCommonSum,
+        nonCommonCount,
+        nonCommonAverage: nonCommonAvgRaw,
+        nonCommonAverageText
     };
 }
 
@@ -5048,15 +5061,24 @@ function exportAnalysisToDriveDownload(data) {
         lines.push("Tarih: " + new Date().toISOString());
         lines.push("Gri Sıra Numarası: " + rowNumber);
         lines.push("");
-        lines.push("Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları (Ortaklar dışındaki tekil numaralar):");
-        if (commonInfo.nonCommonNumbers.length > 0) {
-            lines.push("Ortak Numaralar (Hariç Tutulan): " + (commonInfo.commonNumbers.length > 0 ? commonInfo.commonNumbers.join(", ") : "Yok"));
-            lines.push("Ortak Olmayan Numaralar: " + commonInfo.nonCommonNumbers.join(", "));
+        lines.push("Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları (Tüm listelerde ortak, tekil):");
+        if (commonInfo.commonNumbers.length > 0) {
+            lines.push("Ortak Numaralar: " + commonInfo.commonNumbers.join(", "));
             lines.push("Toplam: " + commonInfo.sum);
             lines.push("Adet: " + commonInfo.count);
             lines.push("Ortalama: " + commonInfo.sum + " ÷ " + commonInfo.count + " = " + commonInfo.averageText);
         } else {
-            lines.push("Ortak numaralar dışında kırmızı numara bulunamadı.");
+            lines.push("Tüm seçili listelerde ortak kırmızı numara bulunamadı.");
+        }
+        lines.push("");
+        lines.push("Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama):");
+        if (commonInfo.nonCommonCount > 0) {
+            lines.push("Ortak Olmayan Numaralar: " + commonInfo.nonCommonNumbers.join(", "));
+            lines.push("Toplam: " + commonInfo.nonCommonSum);
+            lines.push("Adet: " + commonInfo.nonCommonCount);
+            lines.push("Ortalama: " + commonInfo.nonCommonSum + " ÷ " + commonInfo.nonCommonCount + " = " + commonInfo.nonCommonAverageText);
+        } else {
+            lines.push("Ortak olmayan kırmızı numara bulunamadı.");
         }
         lines.push("");
         (data.results || []).forEach((r, idx) => {
@@ -5289,19 +5311,57 @@ function renderFourGapAnalysisResults(data) {
 
     if (commonInfo.count > 0) {
         commonNumsEl.textContent =
-            `Ortak Dışındaki Numaralar (${commonInfo.count} adet): ${commonInfo.nonCommonNumbers.join(", ")}`;
+            `Ortak Numaralar (${commonInfo.count} adet): ${commonInfo.commonNumbers.join(", ")}`;
         commonAvgEl.textContent =
             `Toplam: ${commonInfo.sum} | Bölme: ${commonInfo.sum} ÷ ${commonInfo.count} = ${commonInfo.averageText}`;
     } else {
-        commonNumsEl.textContent = "Ortak Dışındaki Numaralar: Yok";
-        commonAvgEl.textContent = "Sonuç: Ortak kırmızı numaralar dışında numara bulunamadı.";
+        commonNumsEl.textContent = "Ortak Numaralar: Yok";
+        commonAvgEl.textContent = "Sonuç: Tüm seçili listelerde ortak kırmızı numara bulunamadı.";
     }
 
     commonBox.append(commonNumsEl, commonAvgEl);
 
+    const nonCommonWrap = document.createElement("div");
+    nonCommonWrap.style.marginTop = "12px";
+    nonCommonWrap.style.paddingTop = "10px";
+    nonCommonWrap.style.borderTop = "1px dashed #90caf9";
+
+    const nonCommonTitle = document.createElement("div");
+    nonCommonTitle.style.color = "#1976d2";
+    nonCommonTitle.style.fontWeight = "bold";
+    nonCommonTitle.style.marginBottom = "6px";
+    nonCommonTitle.textContent = "Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama)";
+
+    const nonCommonNumsEl = document.createElement("div");
+    nonCommonNumsEl.style.fontFamily = "monospace";
+    nonCommonNumsEl.style.fontSize = "14px";
+    nonCommonNumsEl.style.fontWeight = "bold";
+    nonCommonNumsEl.style.color = "#d32f2f";
+    nonCommonNumsEl.style.overflowWrap = "anywhere";
+
+    const nonCommonAvgEl = document.createElement("div");
+    nonCommonAvgEl.style.fontFamily = "monospace";
+    nonCommonAvgEl.style.fontSize = "15px";
+    nonCommonAvgEl.style.fontWeight = "bold";
+    nonCommonAvgEl.style.color = "#1b5e20";
+    nonCommonAvgEl.style.marginTop = "6px";
+
+    if (commonInfo.nonCommonCount > 0) {
+        nonCommonNumsEl.textContent =
+            `Ortak Olmayan Numaralar (${commonInfo.nonCommonCount} adet): ${commonInfo.nonCommonNumbers.join(", ")}`;
+        nonCommonAvgEl.textContent =
+            `Toplam: ${commonInfo.nonCommonSum} | Bölme: ${commonInfo.nonCommonSum} ÷ ${commonInfo.nonCommonCount} = ${commonInfo.nonCommonAverageText}`;
+    } else {
+        nonCommonNumsEl.textContent = "Ortak Olmayan Numaralar: Yok";
+        nonCommonAvgEl.textContent = "Sonuç: Ortak kırmızı numaralar dışında numara bulunamadı.";
+    }
+
+    nonCommonWrap.append(nonCommonTitle, nonCommonNumsEl, nonCommonAvgEl);
+    commonBox.appendChild(nonCommonWrap);
+
     const driveExportBtn = document.createElement("button");
     driveExportBtn.type = "button";
-    driveExportBtn.textContent = "Dışa aktar → Drive (İndir)";
+    driveExportBtn.textContent = "Drive (İndir)";
     driveExportBtn.style.marginTop = "10px";
     driveExportBtn.style.background = "#1976d2";
     driveExportBtn.addEventListener("click", () => exportAnalysisToDriveDownload(data));
