@@ -4962,89 +4962,6 @@ function renderFourGapAnalysisResults(data) {
 
     const rowNumber = data.rowNumber || 1;
 
-    const averageCard = document.createElement("div");
-    averageCard.className = "four-gap-average-card";
-
-    const averageTitle = document.createElement("div");
-    averageTitle.className = "four-gap-average-title";
-    averageTitle.textContent =
-        "Dört Listenin Birleşik Hesaplama Sonucu";
-
-    averageCard.appendChild(averageTitle);
-
-    const countInfo = document.createElement("div");
-    countInfo.textContent =
-        `Bulunan bitiştirilmiş sayı dizisi adedi: ${data.count}`;
-
-    averageCard.appendChild(countInfo);
-
-    const totalInfo = document.createElement("div");
-    totalInfo.className = "four-gap-average-value";
-    totalInfo.textContent =
-        `Toplam: ${data.total}`;
-
-    averageCard.appendChild(totalInfo);
-
-    const averageInfo = document.createElement("div");
-    averageInfo.className = "four-gap-average-value";
-    averageInfo.textContent =
-        data.average === null
-            ? "Ortalama hesaplanamadı"
-            : `Ortalama: ${data.average}`;
-
-    averageCard.appendChild(averageInfo);
-
-    const calculationInfo = document.createElement("div");
-    calculationInfo.className = "four-gap-average-detail";
-
-    calculationInfo.textContent =
-        data.count > 0
-            ? `${data.total} ÷ ${data.count} = ${data.average}`
-            : "Hesaplama için eşleşen sayı dizisi bulunamadı.";
-
-    averageCard.appendChild(calculationInfo);
-
-    if(data.count > 0 && data.average !== null) {
-        averageCard.appendChild(
-            createDivisionResultDisplay(
-                data.average,
-                data.fifthMatches || [],
-                rowNumber,
-                "Genel Ortalamanın Bölme Sonucu ve Beşinci Liste Eşleşmeleri"
-            )
-        );
-
-        const fifthListInfo = document.createElement("div");
-        fifthListInfo.className = "four-gap-average-detail";
-        fifthListInfo.style.marginTop = "10px";
-        fifthListInfo.textContent =
-            `Beşinci liste: ${data.fifthGroupName || "Seçilmedi"}`;
-
-        averageCard.appendChild(fifthListInfo);
-    }
-
-    if(data.allSequences && data.allSequences.length > 0) {
-        const sequenceTitle = document.createElement("div");
-        sequenceTitle.className = "four-gap-average-detail";
-        sequenceTitle.style.marginTop = "12px";
-        sequenceTitle.style.fontWeight = "bold";
-        sequenceTitle.textContent =
-            "Toplamaya dahil edilen sayı dizileri:";
-
-        averageCard.appendChild(sequenceTitle);
-
-        const sequenceList = document.createElement("div");
-        sequenceList.className = "four-gap-average-detail";
-
-        sequenceList.textContent =
-            data.allSequences
-                .map(item => item.sequence)
-                .join(" + ");
-
-        averageCard.appendChild(sequenceList);
-    }
-
-    card.appendChild(averageCard);
 
     const title = document.createElement("b");
     title.textContent =
@@ -5227,18 +5144,7 @@ function renderFourGapAnalysisResults(data) {
 
     card.appendChild(nonBlueCard);
 
-    /*
-       Tek ve çift sayı dizilerini mevcut analiz sonuçlarının
-       en altına ekler. Her bölüm kendi ortalamasını ve
-       beşinci liste eşleşmelerini bağımsız hesaplar.
-    */
-    card.appendChild(
-        renderParityResults(
-            data.allSequences || [],
-            data.fifthGroup || null,
-            rowNumber
-        )
-    );
+
 
     return card;
 }
@@ -5881,4 +5787,4 @@ async function clearGeneratedSets() {
 }
 </script>
 </body>
-</html>
+</html>.
