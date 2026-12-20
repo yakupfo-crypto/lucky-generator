@@ -4525,29 +4525,6 @@ function createBatchDivisionItemElement(result) {
 
 function renderBatchDivisionResults(results) {
     const fragment = document.createDocumentFragment();
-
-    const output = document.createElement("div");
-    output.id = "batch-division-results";
-    output.className = "batch-division-results";
-
-    const heading = document.createElement("div");
-    heading.className = "four-gap-average-title";
-    heading.textContent = "Toplu Sıra Numarası Hesaplama Sonuçları";
-    output.appendChild(heading);
-
-    const topNote = document.createElement("p");
-    topNote.className = "fifth-gap-description";
-    topNote.textContent =
-        "Her sayının altındaki balon, beşinci listede o kırmızı kolon numarasına karşılık gelen kolondan ve girilen aynı gri sıra numarasından alınmıştır. Mavi balon, beşinci listede sonuç olarak işaretlenmiş balondur.";
-    output.appendChild(topNote);
-
-    (Array.isArray(results) ? results : []).forEach(result => {
-        output.appendChild(createBatchDivisionItemElement(result));
-    });
-
-    fragment.appendChild(output);
-
-
     return fragment;
 }
 
