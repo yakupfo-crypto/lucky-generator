@@ -3066,18 +3066,6 @@ async function resetFourGapComparisonSection() {
         oldBatchOutput.remove();
     }
 
-
-
-        const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
-        if (oldBatchOddParityOutput) {
-            oldBatchOddParityOutput.remove();
-        }
-
-        const oldBatchEvenParityOutput = getEl("batch-even-parity-results");
-        if (oldBatchEvenParityOutput) {
-            oldBatchEvenParityOutput.remove();
-        }
-
     const selectionCard = document.querySelector(".four-gap-select-card");
     if (selectionCard) {
         selectionCard.querySelectorAll('input[type="checkbox"]').forEach(cb => {
@@ -3140,18 +3128,6 @@ function clearFourGapAnalysisOutput() {
     if(oldBatchOutput) {
         oldBatchOutput.remove();
     }
-
-
-
-        const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
-        if (oldBatchOddParityOutput) {
-            oldBatchOddParityOutput.remove();
-        }
-
-        const oldBatchEvenParityOutput = getEl("batch-even-parity-results");
-        if (oldBatchEvenParityOutput) {
-            oldBatchEvenParityOutput.remove();
-        }
 
     const batchStatus = getEl("batch-row-number-status");
     if(batchStatus) {
@@ -4294,18 +4270,6 @@ async function runBatchRowAnalysis() {
 
         const output = renderBatchDivisionResults(results);
 
-
-
-        const oldBatchOddParityOutput = getEl("batch-odd-parity-results");
-        if (oldBatchOddParityOutput) {
-            oldBatchOddParityOutput.remove();
-        }
-
-        const oldBatchEvenParityOutput = getEl("batch-even-parity-results");
-        if (oldBatchEvenParityOutput) {
-            oldBatchEvenParityOutput.remove();
-        }
-
         const oldOutput = getEl("batch-division-results");
         if(oldOutput) {
             oldOutput.replaceWith(output);
@@ -4582,117 +4546,9 @@ function renderBatchDivisionResults(results) {
     });
 
     fragment.appendChild(output);
-    fragment.appendChild(renderBatchParityResults(results, "odd"));
-    fragment.appendChild(renderBatchParityResults(results, "even"));
+
 
     return fragment;
-}
-
-function createBatchParityItemElement(result, parityType) {
-    const isOdd = parityType === "odd";
-    const subCount = isOdd ? (result.oddCount ?? 0) : (result.evenCount ?? 0);
-    const subTotal = isOdd ? (result.oddTotal ?? "0") : (result.evenTotal ?? "0");
-    const subAverage = isOdd ? (result.oddAverage ?? null) : (result.evenAverage ?? null);
-    const subFifthMatches = isOdd ? (result.oddFifthMatches || []) : (result.evenFifthMatches || []);
-    const labelPrefix = isOdd ? "Son rakamına göre tekler" : "Son rakamına göre çiftler";
-
-    const item = document.createElement("div");
-    item.className = "batch-division-item";
-
-    const itemHeading = document.createElement("div");
-    itemHeading.className = "batch-division-heading";
-    itemHeading.style.color = isOdd ? "#1976d2" : "#d32f2f";
-    itemHeading.textContent = `Gri sıra numarası: ${result.rowNumber}`;
-    item.appendChild(itemHeading);
-
-    const paritySummaryInfo = document.createElement("div");
-    paritySummaryInfo.className = "parity-result-count";
-    paritySummaryInfo.style.color = "#333";
-    paritySummaryInfo.style.fontSize = "19px";
-    paritySummaryInfo.style.fontWeight = "bold";
-    paritySummaryInfo.style.lineHeight = "1.4";
-    paritySummaryInfo.style.marginBottom = "8px";
-    const evenCountVal = result.evenCount ?? 0;
-    const oddCountVal = result.oddCount ?? 0;
-    const totalCountVal = result.count ?? (evenCountVal + oddCountVal);
-    paritySummaryInfo.textContent = `Çift: ${evenCountVal} | Tek: ${oddCountVal} | Toplam: ${totalCountVal}`;
-    item.appendChild(paritySummaryInfo);
-
-    if(subAverage === null || subCount === 0) {
-        const empty = document.createElement("p");
-        empty.className = "four-gap-empty";
-        empty.textContent =
-            `Bu sıra numarası için ${labelPrefix.toLowerCase()} grubunda hesaplamaya uygun sayı dizisi bulunamadı.`;
-        item.appendChild(empty);
-    } else {
-        const averageInfo = document.createElement("div");
-        averageInfo.className = "parity-result-number";
-        averageInfo.textContent =
-            `Ortalama: ${subTotal} ÷ ${subCount} = ${subAverage}`;
-        item.appendChild(averageInfo);
-
-        item.appendChild(
-            createDivisionResultDisplay(
-                subAverage,
-                subFifthMatches,
-                result.rowNumber,
-                `Gri ${result.rowNumber} Sıra Numarası - ${labelPrefix} Ortalamasının Bölme Sonucu ve Beşinci Liste Eşleşmeleri`,
-                false
-            )
-        );
-
-        const subRedCalc = isOdd ? result.oddRedCalc : result.evenRedCalc;
-        if(subRedCalc && subRedCalc.redAverage) {
-            item.appendChild(
-                renderFourListsRedCalcSection(subRedCalc, result.rowNumber)
-            );
-        }
-    }
-
-    return item;
-}
-
-function renderBatchParityResults(results, parityType) {
-    const isOdd = parityType === "odd";
-    const wrapper = document.createElement("div");
-    wrapper.id = isOdd ? "batch-odd-parity-results" : "batch-even-parity-results";
-    wrapper.className = "batch-division-results";
-    wrapper.style.marginTop = "22px";
-    wrapper.style.padding = "14px";
-    wrapper.style.background = isOdd ? "#eaf3ff" : "#fff5f5";
-    wrapper.style.border = isOdd ? "1px solid #90caf9" : "1px solid #ef9a9a";
-    wrapper.style.borderRadius = "10px";
-
-    const heading = document.createElement("div");
-    heading.className = "four-gap-average-title";
-    heading.style.color = isOdd ? "#1976d2" : "#d32f2f";
-    heading.textContent = isOdd
-        ? "Son Rakamına Göre Tekler Ortalamasının Bölme Sonucu ve Beşinci Liste Eşleşmeleri"
-        : "Son Rakamına Göre Çiftler Ortalamasının Bölme Sonucu ve Beşinci Liste Eşleşmeleri";
-    wrapper.appendChild(heading);
-
-    const desc = document.createElement("p");
-    desc.className = "fifth-gap-description";
-    desc.textContent = isOdd
-        ? "Toplu hesaplamadaki her gri sıra numarası için son rakamına göre tek sayı dizilerinin ortalaması, bölme sonucu ve beşinci liste eşleşmeleri görseldeki yöntemle aşağıda ayrı bölüm kutularında listelenir."
-        : "Toplu hesaplamadaki her gri sıra numarası için son rakamına göre çift sayı dizilerinin ortalaması, bölme sonucu ve beşinci liste eşleşmeleri görseldeki yöntemle aşağıda ayrı bölüm kutularında listelenir.";
-    wrapper.appendChild(desc);
-
-    const safeResults = Array.isArray(results) ? results : [];
-
-    if(safeResults.length === 0) {
-        const empty = document.createElement("p");
-        empty.className = "four-gap-empty";
-        empty.textContent = "Hesaplanacak sıra numarası sonucu bulunamadı.";
-        wrapper.appendChild(empty);
-        return wrapper;
-    }
-
-    safeResults.forEach(result => {
-        wrapper.appendChild(createBatchParityItemElement(result, parityType));
-    });
-
-    return wrapper;
 }
 
 /* Bölme sonucunu gruplar, sıra numaraları ve beşinci listeden aktarılan balonlarla gösterir. */
