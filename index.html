@@ -159,6 +159,59 @@
         margin:10px 0;
     }
 
+    .fifth-gap-select{
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+        padding:11px;
+        margin:8px 0 10px;
+        border:1px solid #ccc;
+        border-radius:6px;
+        background:#fff;
+        font-size:15px;
+    }
+
+    .fifth-gap-description{
+        color:#666;
+        font-size:13px;
+        line-height:1.6;
+        margin:5px 0 12px;
+    }
+
+    .batch-row-number-card{
+        margin-top:18px;
+        padding:12px;
+        border:1px solid #90caf9;
+        border-radius:8px;
+        background:#f7fbff;
+    }
+    .batch-row-number-title{
+        display:block;
+        color:#1976d2;
+        font-weight:bold;
+        margin-bottom:8px;
+    }
+    #four-gap-row-numbers{
+        width:100%;
+        min-height:90px;
+        box-sizing:border-box;
+        padding:10px;
+        border:1px solid #bbb;
+        border-radius:6px;
+        font-size:15px;
+        line-height:1.5;
+        resize:vertical;
+    }
+    .batch-row-number-actions{
+        display:flex;
+        flex-direction:column;
+        gap:7px;
+        margin-top:8px;
+    }
+    .batch-row-number-actions button{
+        margin-top:0;
+    }
+
     .four-list-order-box{
         margin-top:12px;
         padding:10px;
@@ -348,7 +401,12 @@ let panelSelectionLimits = null;
 let panelBaseVersion = null;
 
 let selectedFourGapGroupIds = [];
+let selectedFifthGapGroupId = "";
 let fourGapRowNumberValue = "1";
+let fourGapBatchRowNumbersValue = "";
+let fourGapBatchStatusText = "";
+let fourGapAnalysisResults = null;
+let batchDivisionAnalysisResults = null;
 let fourGapStateSaveQueue = Promise.resolve();
 let fourGapStateLoaded = false;
 
@@ -358,7 +416,12 @@ const FOUR_GAP_STORAGE_KEY = "luckyGenerator_fourGapComparisonState_v1";
 function serializeFourGapState() {
     return {
         selectedFourGapGroupIds: Array.from(selectedFourGapGroupIds).map(String),
+        selectedFifthGapGroupId: String(selectedFifthGapGroupId || ""),
         rowNumberValue: String(fourGapRowNumberValue || "1"),
+        batchRowNumbersValue: String(fourGapBatchRowNumbersValue || ""),
+        batchStatusText: String(fourGapBatchStatusText || ""),
+        fourGapAnalysisResults: fourGapAnalysisResults || null,
+        batchDivisionAnalysisResults: batchDivisionAnalysisResults || null,
         updatedAt: Date.now()
     };
 }
@@ -372,10 +435,38 @@ function applySerializedFourGapState(rawState) {
         ? [...new Set(rawState.selectedFourGapGroupIds.map(String))].slice(0, 4)
         : [];
 
+    selectedFifthGapGroupId = rawState.selectedFifthGapGroupId
+        ? String(rawState.selectedFifthGapGroupId)
+        : "";
+
+    if (selectedFourGapGroupIds.includes(selectedFifthGapGroupId)) {
+        selectedFifthGapGroupId = "";
+    }
+
     fourGapRowNumberValue =
         rawState.rowNumberValue !== undefined && rawState.rowNumberValue !== null
             ? String(rawState.rowNumberValue)
             : "1";
+
+    fourGapBatchRowNumbersValue =
+        rawState.batchRowNumbersValue !== undefined && rawState.batchRowNumbersValue !== null
+            ? String(rawState.batchRowNumbersValue)
+            : "";
+
+    fourGapBatchStatusText =
+        rawState.batchStatusText !== undefined && rawState.batchStatusText !== null
+            ? String(rawState.batchStatusText)
+            : "";
+
+    fourGapAnalysisResults =
+        rawState.fourGapAnalysisResults && typeof rawState.fourGapAnalysisResults === "object"
+            ? rawState.fourGapAnalysisResults
+            : null;
+
+    batchDivisionAnalysisResults =
+        Array.isArray(rawState.batchDivisionAnalysisResults)
+            ? rawState.batchDivisionAnalysisResults
+            : null;
 }
 
 function queueFourGapStateSave() {
@@ -428,6 +519,9 @@ async function restoreFourGapState(forceReload = false) {
 }
 
 function clearSavedComparisonOutputs() {
+    fourGapAnalysisResults = null;
+    batchDivisionAnalysisResults = null;
+    fourGapBatchStatusText = "";
 }
 
 function escapeHTML(str) {
@@ -2393,12 +2487,22 @@ async function renderMySetsList(reqId) {
 
     const existingIds = new Set(groups.map(group => String(group.id)));
     const previousSelectionSize = selectedFourGapGroupIds.length;
+    const previousFifthSelection = selectedFifthGapGroupId;
 
     selectedFourGapGroupIds = selectedFourGapGroupIds
         .map(String)
         .filter(id => existingIds.has(id));
 
-    if( selectedFourGapGroupIds.length !== previousSelectionSize
+    if(
+        selectedFifthGapGroupId &&
+        !existingIds.has(String(selectedFifthGapGroupId))
+    ) {
+        selectedFifthGapGroupId = "";
+    }
+
+    if(
+        selectedFourGapGroupIds.length !== previousSelectionSize ||
+        selectedFifthGapGroupId !== previousFifthSelection
     ) {
         clearSavedComparisonOutputs();
         queueFourGapStateSave();
@@ -2459,6 +2563,12 @@ async function renderMySetsList(reqId) {
 
     container.appendChild(createFourGapSelectionCard(groups));
 
+    if(fourGapAnalysisResults) {
+        container.appendChild(
+            renderFourGapAnalysisResults(fourGapAnalysisResults)
+        );
+    }
+
     view.appendChild(container);
 
     getEl("btn-export-backup").addEventListener(
@@ -2472,12 +2582,67 @@ async function renderMySetsList(reqId) {
     );
 }
 
+function findAllNonBlueColumnNumbers(group,rowNumber) {
+    const nonBlueColumns = [];
+
+    if(
+        !group ||
+        !Array.isArray(group.sets) ||
+        !group.results ||
+        !Array.isArray(group.results.main) ||
+        !Number.isInteger(rowNumber) ||
+        rowNumber < 1
+    ) {
+        return nonBlueColumns;
+    }
+
+    const resultNumbers = new Set(
+        group.results.main.map(Number)
+    );
+
+    const totalColumns = Math.min(
+        group.sets.length,
+        1000
+    );
+
+    for(let index = 0; index < totalColumns; index++) {
+        const set = group.sets[index];
+
+        if(
+            !set ||
+            !Array.isArray(set.numbers) ||
+            set.numbers.length < rowNumber
+        ) {
+            continue;
+        }
+
+        const selectedBallNumber = Number(
+            set.numbers[rowNumber - 1]
+        );
+
+        if(!Number.isFinite(selectedBallNumber)) {
+            continue;
+        }
+
+        if(!resultNumbers.has(selectedBallNumber)) {
+            nonBlueColumns.push(index + 100);
+        }
+    }
+
+    return nonBlueColumns;
+}
+
 async function resetFourGapComparisonSection() {
     if (isProcessing) return;
 
     const hasAnythingToClear =
         selectedFourGapGroupIds.length > 0 ||
-        String(fourGapRowNumberValue || "1") !== "1" ||;
+        Boolean(selectedFifthGapGroupId) ||
+        String(fourGapRowNumberValue || "1") !== "1" ||
+        String(fourGapBatchRowNumbersValue || "").trim() !== "" ||
+        String(fourGapBatchStatusText || "").trim() !== "" ||
+        Boolean(fourGapAnalysisResults) ||
+        (Array.isArray(batchDivisionAnalysisResults) && batchDivisionAnalysisResults.length > 0);
 
     if (!hasAnythingToClear) {
         alert("Dört Listeyi Otomatik Karşılaştır bölümünde temizlenecek işlem veya seçim bulunmuyor.");
@@ -2489,7 +2654,9 @@ async function resetFourGapComparisonSection() {
     }
 
     selectedFourGapGroupIds = [];
+    selectedFifthGapGroupId = "";
     fourGapRowNumberValue = "1";
+    fourGapBatchRowNumbersValue = "";
     clearSavedComparisonOutputs();
 
     const oldOutput = getEl("four-gap-analysis-output");
@@ -2509,9 +2676,27 @@ async function resetFourGapComparisonSection() {
             countEl.textContent = "Seçilen liste: 0 / 4";
         }
 
+        const fifthSelect = getEl("fifth-gap-group-select");
+        if (fifthSelect) {
+            fifthSelect.value = "";
+            Array.from(fifthSelect.options).forEach(opt => {
+                if (opt.value) opt.disabled = false;
+            });
+        }
+
         const rowNumberInput = getEl("four-gap-row-number");
         if (rowNumberInput) {
             rowNumberInput.value = "1";
+        }
+
+        const batchInput = getEl("four-gap-row-numbers");
+        if (batchInput) {
+            batchInput.value = "";
+        }
+
+        const batchStatus = getEl("batch-row-number-status");
+        if (batchStatus) {
+            batchStatus.textContent = "";
         }
 
         updateFourGapCheckboxStates(selectionCard);
@@ -2673,6 +2858,11 @@ function createFourGapSelectionCard(groups) {
             const id = String(group.id);
 
             if(checkbox.checked) {
+                if(id === String(selectedFifthGapGroupId)) {
+                    checkbox.checked = false;
+                    alert("Beşinci liste olarak seçilen liste, dört karşılaştırma listesine eklenemez.");
+                    return;
+                }
 
                 if(selectedFourGapGroupIds.length >= 4) {
                     checkbox.checked = false;
@@ -2703,6 +2893,63 @@ function createFourGapSelectionCard(groups) {
     card.appendChild(listContainer);
     card.appendChild(orderBox);
     renderSelectedFourListsOrderUI();
+
+    const fifthTitle = document.createElement("b");
+    fifthTitle.textContent = "Beşinci Listeyi Seç";
+    fifthTitle.style.marginTop = "20px";
+    card.appendChild(fifthTitle);
+
+    const fifthDescription = document.createElement("p");
+    fifthDescription.className = "fifth-gap-description";
+    fifthDescription.textContent =
+        "Bölme sonucundaki ilk dört üç haneli sayı, bu listede kırmızı kolon numarası olarak aranır. Beşinci liste, yukarıda seçilen dört listeden farklı olmalıdır.";
+    card.appendChild(fifthDescription);
+
+    const fifthSelect = document.createElement("select");
+    fifthSelect.id = "fifth-gap-group-select";
+    fifthSelect.className = "fifth-gap-select";
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Beşinci listeyi seç";
+    fifthSelect.appendChild(placeholder);
+
+    groups.forEach(group => {
+        const option = document.createElement("option");
+        option.value = String(group.id);
+        option.textContent =
+            `${group.name} (${group.sets.length} kolon)`;
+
+        option.disabled =
+            selectedFourGapGroupIds.includes(String(group.id));
+
+        fifthSelect.appendChild(option);
+    });
+
+    fifthSelect.value = selectedFifthGapGroupId;
+
+    fifthSelect.addEventListener("change",() => {
+        const newId = String(fifthSelect.value || "");
+
+        if(
+            newId &&
+            selectedFourGapGroupIds.includes(newId)
+        ) {
+            alert("Beşinci liste, karşılaştırmada seçilen dört listeden farklı olmalıdır.");
+            fifthSelect.value = selectedFifthGapGroupId;
+            return;
+        }
+
+        selectedFifthGapGroupId = newId;
+
+        clearFourGapAnalysisOutput();
+
+        updateFourGapCheckboxStates(card);
+
+        queueFourGapStateSave();
+    });
+
+    card.appendChild(fifthSelect);
 
     const rowNumberLabel = document.createElement("label");
     rowNumberLabel.textContent =
@@ -2747,6 +2994,58 @@ function createFourGapSelectionCard(groups) {
 
     card.appendChild(button);
 
+    const batchCard = document.createElement("div");
+    batchCard.className = "batch-row-number-card";
+
+    const batchTitle = document.createElement("strong");
+    batchTitle.className = "batch-row-number-title";
+    batchTitle.textContent = "Birden Fazla Gri Sıra Numarasını Toplu Hesapla";
+    batchCard.appendChild(batchTitle);
+
+    const batchDescription = document.createElement("p");
+    batchDescription.className = "fifth-gap-description";
+    batchDescription.textContent =
+        "Dört seçili listede ortak olarak bulunan gri sıra numaralarını otomatik doldurabilir veya numaraları kendin düzenleyebilirsin. Her sıra numarası ayrı hesaplanır ve sonuçlar aşağıda alt alta gösterilir.";
+    batchCard.appendChild(batchDescription);
+
+    const batchInput = document.createElement("textarea");
+    batchInput.id = "four-gap-row-numbers";
+    batchInput.placeholder = "Örnek: 1, 2, 3, 4";
+    batchInput.value = fourGapBatchRowNumbersValue || "";
+
+    const persistBatchInput = () => {
+        fourGapBatchRowNumbersValue = batchInput.value;
+        queueFourGapStateSave();
+    };
+    batchInput.addEventListener("input", persistBatchInput);
+    batchInput.addEventListener("change", persistBatchInput);
+
+    batchCard.appendChild(batchInput);
+
+    const batchActions = document.createElement("div");
+    batchActions.className = "batch-row-number-actions";
+
+    const autoFillButton = document.createElement("button");
+    autoFillButton.type = "button";
+    autoFillButton.textContent = "Ortak Sıra Numaralarını Otomatik Doldur";
+    autoFillButton.addEventListener("click",autoFillAvailableRowNumbers);
+
+    const batchRunButton = document.createElement("button");
+    batchRunButton.type = "button";
+    batchRunButton.textContent = "Toplu Hesaplamayı Başlat";
+    batchRunButton.addEventListener("click",runBatchRowAnalysis);
+
+    batchActions.append(autoFillButton,batchRunButton);
+    batchCard.appendChild(batchActions);
+
+    const batchStatus = document.createElement("div");
+    batchStatus.id = "batch-row-number-status";
+    batchStatus.className = "four-gap-count";
+    batchStatus.textContent = fourGapBatchStatusText || "";
+    batchCard.appendChild(batchStatus);
+
+    card.appendChild(batchCard);
+
     const clearAllComparisonBtn = document.createElement("button");
     clearAllComparisonBtn.type = "button";
     clearAllComparisonBtn.id = "btn-clear-four-gap-all";
@@ -2774,8 +3073,25 @@ function updateFourGapCheckboxStates(container) {
             (
                 selectedCount >= 4 &&
                 !checkbox.checked
+            ) ||
+            (
+                id === String(selectedFifthGapGroupId) &&
+                !checkbox.checked
             );
     });
+
+    const fifthSelect = container.querySelector("#fifth-gap-group-select");
+
+    if(fifthSelect) {
+        Array.from(fifthSelect.options).forEach(option => {
+            if(!option.value) return;
+
+            option.disabled =
+                selectedFourGapGroupIds.includes(String(option.value));
+        });
+
+        fifthSelect.value = selectedFifthGapGroupId;
+    }
 
     const orderBox = container.querySelector("#four-list-order-box");
     if(orderBox && selectedFourGapGroupIds.length === 0) {
@@ -2787,6 +3103,16 @@ function updateFourGapCheckboxStates(container) {
 async function runFourSelectedListsAnalysis() {
     if(selectedFourGapGroupIds.length !== 4) {
         alert("Karşılaştırma için tam olarak dört liste seçmelisin.");
+        return;
+    }
+
+    if(!selectedFifthGapGroupId) {
+        alert("Lütfen dört karşılaştırma listesinden farklı bir beşinci liste seç.");
+        return;
+    }
+
+    if(selectedFourGapGroupIds.includes(String(selectedFifthGapGroupId))) {
+        alert("Beşinci liste, seçilen dört listeden farklı olmalıdır.");
         return;
     }
 
@@ -2858,41 +3184,560 @@ async function runFourSelectedListsAnalysis() {
 
             selectedGroups.push(group);
         }
-        const results = selectedGroups.map(group => ({ id: String(group.id), name: group.name, rowNumber }));
+
+        const fifthGroup = groupsById.get(
+            String(selectedFifthGapGroupId)
+        );
+
+        if(!fifthGroup) {
+            selectedFifthGapGroupId = "";
+            throw new Error(
+                "Seçilen beşinci liste artık kayıtlı değil. Lütfen yeniden seç."
+            );
+        }
+
+        if(
+            selectedFourGapGroupIds.includes(String(fifthGroup.id))
+        ) {
+            throw new Error(
+                "Beşinci liste dört karşılaştırma listesinden biriyle aynı olamaz."
+            );
+        }
+
+        const fifthTotalColumns = Math.min(
+            fifthGroup.sets.length,
+            1000
+        );
+
+        if(fifthTotalColumns === 0) {
+            throw new Error(
+                `"${fifthGroup.name}" beşinci listesinde kolon bulunamadı.`
+            );
+        }
+
+        const results = selectedGroups.map(group => ({
+            id:String(group.id),
+            name:group.name,
+            rowNumber,
+            matches:findFourNonBlueRuns(group,rowNumber),
+            nonBlueColumns:findAllNonBlueColumnNumbers(group,rowNumber)
+        }));
 
         fourGapRowNumberValue = String(rowNumber);
 
-    if(count > 0) {
-        const divisor = BigInt(count);
-        const scale = 1000000n;
-        const scaled =
-            (total * scale + divisor / 2n) / divisor;
-        const whole = scaled / scale;
-        const fraction =
-            (scaled % scale)
-                .toString()
-                .padStart(6,"0")
-                .replace(/0+$/,"");
+        fourGapAnalysisResults = {
+            rowNumber,
+            results,
+        };
 
-        average = fraction
-            ? `${whole}.${fraction}`
-            : whole.toString();
+        await queueFourGapStateSave();
+
+        const output = renderFourGapAnalysisResults(
+            fourGapAnalysisResults
+        );
+
+        const oldOutput = getEl("four-gap-analysis-output");
+
+        if(oldOutput) {
+            oldOutput.replaceWith(output);
+        } else {
+            const selectionCard = document.querySelector(".four-gap-select-card");
+
+            if(selectionCard) {
+                selectionCard.after(output);
+            }
+        }
+
+        output.scrollIntoView({
+            behavior:"smooth",
+            block:"start"
+        });
+
+    } catch(e) {
+        ErrorHandler.report("Four Lists Analysis Error",e);
+        alert(e?.message || "Dört liste karşılaştırılamadı.");
+
+    } finally {
+        setLoading(false);
+    }
+}
+
+async function getSelectedAnalysisGroups() {
+    if(selectedFourGapGroupIds.length !== 4) {
+        throw new Error("Toplu hesaplama için tam olarak dört liste seçmelisin.");
     }
 
-    const fifthMatches = findFifthListMatches(
-        average,
-        fifthGroup,
-        rowNumber
+    if(!selectedFifthGapGroupId) {
+        throw new Error("Lütfen dört karşılaştırma listesinden farklı bir beşinci liste seç.");
+    }
+
+    if(selectedFourGapGroupIds.includes(String(selectedFifthGapGroupId))) {
+        throw new Error("Beşinci liste, seçilen dört listeden farklı olmalıdır.");
+    }
+
+    const groups = await getAllGroups();
+    const groupsById = new Map(
+        groups.map(group => [String(group.id),group])
     );
 
+    const selectedGroups = [];
+
+    for(const id of selectedFourGapGroupIds) {
+        const group = groupsById.get(String(id));
+
+        if(!group) {
+            throw new Error("Seçilen dört listeden biri artık kayıtlı değil. Listeleri yeniden seç.");
+        }
+
+        if(!Array.isArray(group.sets) || group.sets.length === 0) {
+            throw new Error(`"${group.name}" listesinde kolon bulunamadı.`);
+        }
+
+        selectedGroups.push(group);
+    }
+
+    const fifthGroup = groupsById.get(String(selectedFifthGapGroupId));
+
+    if(!fifthGroup) {
+        throw new Error("Seçilen beşinci liste artık kayıtlı değil. Lütfen yeniden seç.");
+    }
+
+    if(selectedFourGapGroupIds.includes(String(fifthGroup.id))) {
+        throw new Error("Beşinci liste, dört karşılaştırma listesinden farklı olmalıdır.");
+    }
+
+    if(!Array.isArray(fifthGroup.sets) || fifthGroup.sets.length === 0) {
+        throw new Error(`"${fifthGroup.name}" beşinci listesinde kolon bulunamadı.`);
+    }
+
     return {
-        rowNumber,
-        listSequenceCounts,
-        count,
-        total:total.toString(),
-        average,
-        fifthMatches
+        selectedGroups,
+        fifthGroup
     };
+}
+
+async function autoFillAvailableRowNumbers() {
+    const input = getEl("four-gap-row-numbers");
+    const status = getEl("batch-row-number-status");
+
+    if(!input) return;
+
+    try {
+        setLoading(true);
+
+        const {selectedGroups} = await getSelectedAnalysisGroups();
+        let commonRowCount = 100;
+
+        selectedGroups.forEach(group => {
+            const totalColumns = Math.min(group.sets.length,1000);
+
+            for(let index = 0; index < totalColumns; index++) {
+                const set = group.sets[index];
+                const availableCount =
+                    set && Array.isArray(set.numbers)
+                        ? set.numbers.length
+                        : 0;
+
+                commonRowCount = Math.min(
+                    commonRowCount,
+                    availableCount
+                );
+            }
+        });
+
+        if(commonRowCount < 1) {
+            throw new Error("Seçilen dört listede ortak kullanılabilir gri sıra numarası bulunamadı.");
+        }
+
+        const rowNumbers = Array.from(
+            {length:commonRowCount},
+            (_,index) => index + 1
+        );
+
+        input.value = rowNumbers.join(", ");
+        fourGapBatchRowNumbersValue = input.value;
+
+        const statusMsg =
+            `${rowNumbers.length} ortak gri sıra numarası otomatik dolduruldu. İstersen numaraları düzenleyebilirsin.`;
+        fourGapBatchStatusText = statusMsg;
+
+        if(status) {
+            status.textContent = statusMsg;
+        }
+
+        await queueFourGapStateSave();
+
+    } catch(e) {
+        fourGapBatchStatusText = "";
+        if(status) status.textContent = "";
+        alert(e?.message || "Ortak sıra numaraları belirlenemedi.");
+
+    } finally {
+        setLoading(false);
+    }
+}
+
+function computeCommonNonBlueRedNumbers(results) {
+    if (!Array.isArray(results) || results.length === 0) {
+        return {
+            lists: [],
+            commonNumbers: [],
+            nonCommonNumbers: [],
+            sum: 0,
+            count: 0,
+            average: null,
+            averageText: "Hesaplanamadı",
+            nonCommonSum: 0,
+            nonCommonCount: 0,
+            nonCommonAverage: null,
+            nonCommonAverageText: "Hesaplanamadı"
+        };
+    }
+
+    const listSets = results.map(r => {
+        const arr = Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns : [];
+        const uniqueNums = Array.from(new Set(
+            arr.map(n => Number(n)).filter(n => Number.isFinite(n))
+        )).sort((a, b) => a - b);
+        return {
+            name: r.name || "",
+            numbers: uniqueNums,
+            set: new Set(uniqueNums)
+        };
+    });
+
+    const firstNums = listSets[0].numbers;
+    const commonNumbers = firstNums.filter(num =>
+        listSets.every(entry => entry.set.has(num))
+    );
+    const commonSet = new Set(commonNumbers);
+
+    const nonCommonNumbers = [];
+    results.forEach(r => {
+        const arr = Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns : [];
+        arr.forEach(n => {
+            const num = Number(n);
+            if (Number.isFinite(num) && !commonSet.has(num)) {
+                nonCommonNumbers.push(num);
+            }
+        });
+    });
+    nonCommonNumbers.sort((a, b) => a - b);
+
+    const count = commonNumbers.length;
+    const sum = count > 0 ? commonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const avgRaw = count > 0 ? sum / count : null;
+    const averageText = count > 0
+        ? (Number.isInteger(avgRaw)
+            ? String(avgRaw)
+            : avgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak numara bulunamadı";
+
+    const nonCommonCount = nonCommonNumbers.length;
+    const nonCommonSum = nonCommonCount > 0 ? nonCommonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const nonCommonAvgRaw = nonCommonCount > 0 ? nonCommonSum / nonCommonCount : null;
+    const nonCommonAverageText = nonCommonCount > 0
+        ? (Number.isInteger(nonCommonAvgRaw)
+            ? String(nonCommonAvgRaw)
+            : nonCommonAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak olmayan numara bulunamadı";
+
+    return {
+        lists: listSets,
+        commonNumbers,
+        nonCommonNumbers,
+        sum,
+        count,
+        average: avgRaw,
+        averageText,
+        nonCommonSum,
+        nonCommonCount,
+        nonCommonAverage: nonCommonAvgRaw,
+        nonCommonAverageText
+    };
+}
+
+function exportAnalysisToDriveDownload(data) {
+    try {
+        const rowNumber = data.rowNumber || 1;
+        const commonInfo = computeCommonNonBlueRedNumbers(data.results || []);
+        const lines = [];
+        lines.push("Lucky Generator Pro - Dışa Aktar (Drive / İndir)");
+        lines.push("Tarih: " + new Date().toISOString());
+        lines.push("Gri Sıra Numarası: " + rowNumber);
+        lines.push("");
+        lines.push("Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları (Tüm listelerde ortak, tekil):");
+        if (commonInfo.commonNumbers.length > 0) {
+            lines.push("Ortak Numaralar: " + commonInfo.commonNumbers.join(", "));
+            lines.push("Toplam: " + commonInfo.sum);
+            lines.push("Adet: " + commonInfo.count);
+            lines.push("Ortalama: " + commonInfo.sum + " ÷ " + commonInfo.count + " = " + commonInfo.averageText);
+        } else {
+            lines.push("Tüm seçili listelerde ortak kırmızı numara bulunamadı.");
+        }
+        lines.push("");
+        lines.push("Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama):");
+        if (commonInfo.nonCommonCount > 0) {
+            lines.push("Ortak Olmayan Numaralar: " + commonInfo.nonCommonNumbers.join(", "));
+            lines.push("Toplam: " + commonInfo.nonCommonSum);
+            lines.push("Adet: " + commonInfo.nonCommonCount);
+            lines.push("Ortalama: " + commonInfo.nonCommonSum + " ÷ " + commonInfo.nonCommonCount + " = " + commonInfo.nonCommonAverageText);
+        } else {
+            lines.push("Ortak olmayan kırmızı numara bulunamadı.");
+        }
+        lines.push("");
+        (data.results || []).forEach((r, idx) => {
+            lines.push((idx + 1) + ". Liste (" + r.name + "): " + (Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns.join(", ") : ""));
+        });
+
+        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "LuckyGenerator_Drive_Sira_" + rowNumber + "_" + new Date().toISOString().slice(0, 10) + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        ErrorHandler.report("Drive Export Error", e);
+    }
+}
+
+function renderFourGapAnalysisResults(data) {
+    const card = document.createElement("div");
+    card.className = "four-gap-card four-gap-results";
+    card.id = "four-gap-analysis-output";
+
+    const rowNumber = data.rowNumber || 1;
+
+    const nonBlueCard = document.createElement("div");
+    nonBlueCard.className = "four-gap-card";
+    nonBlueCard.style.marginTop = "18px";
+    nonBlueCard.style.border = "1px solid #ef9a9a";
+    nonBlueCard.style.background = "#fff9f9";
+
+    const nonBlueTitle = document.createElement("b");
+    nonBlueTitle.style.color = "#d32f2f";
+    nonBlueTitle.textContent =
+        `Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları - Gri Sıra ${rowNumber}`;
+    nonBlueCard.appendChild(nonBlueTitle);
+
+    const nonBlueDesc = document.createElement("p");
+    nonBlueDesc.style.fontSize = "13px";
+    nonBlueDesc.style.color = "#555";
+    nonBlueDesc.textContent =
+        `Aşağıda seçilen her listede gri sıra numarası ${rowNumber} olan ve mavi olmayan tüm balonların kırmızı kolon numaraları ayrı listelerde gösterilmiştir. Ardından tüm listelerde ortak olan numaraların tekil kopyaları toplanıp adedine bölünür.`;
+    nonBlueCard.appendChild(nonBlueDesc);
+
+    data.results.forEach((result,index) => {
+        const listTitle = document.createElement("div");
+        listTitle.className = "four-gap-list-title";
+        listTitle.textContent =
+            `${index + 1}. Liste: ${result.name} (${Array.isArray(result.nonBlueColumns) ? result.nonBlueColumns.length : 0} adet)`;
+        nonBlueCard.appendChild(listTitle);
+
+        if(!Array.isArray(result.nonBlueColumns) || result.nonBlueColumns.length === 0) {
+            const emptyMsg = document.createElement("p");
+            emptyMsg.className = "four-gap-empty";
+            emptyMsg.textContent =
+                `Bu listede gri ${rowNumber} sıra numaralı mavi olmayan balon bulunamadı.`;
+            nonBlueCard.appendChild(emptyMsg);
+        } else {
+            const numBox = document.createElement("div");
+            numBox.style.color = "#f44336";
+            numBox.style.fontFamily = "monospace";
+            numBox.style.fontSize = "15px";
+            numBox.style.fontWeight = "bold";
+            numBox.style.lineHeight = "1.7";
+            numBox.style.overflowWrap = "anywhere";
+            numBox.style.padding = "8px 10px";
+            numBox.style.background = "#fff";
+            numBox.style.border = "1px solid #ffcdd2";
+            numBox.style.borderRadius = "6px";
+            numBox.textContent = result.nonBlueColumns.join(", ");
+            nonBlueCard.appendChild(numBox);
+        }
+    });
+
+    const commonInfo = computeCommonNonBlueRedNumbers(data.results || []);
+    const commonBox = document.createElement("div");
+    commonBox.style.marginTop = "14px";
+    commonBox.style.padding = "12px";
+    commonBox.style.background = "#eef6ff";
+    commonBox.style.border = "1px solid #90caf9";
+    commonBox.style.borderRadius = "8px";
+
+    const commonTitle = document.createElement("div");
+    commonTitle.style.color = "#1976d2";
+    commonTitle.style.fontWeight = "bold";
+    commonTitle.style.marginBottom = "6px";
+    commonTitle.textContent = "Tüm Seçili Listelerde Ortak Kırmızı Numaralar (Tekil Toplam / Ortalama)";
+    commonBox.appendChild(commonTitle);
+
+    const commonNumsEl = document.createElement("div");
+    commonNumsEl.style.fontFamily = "monospace";
+    commonNumsEl.style.fontSize = "15px";
+    commonNumsEl.style.fontWeight = "bold";
+    commonNumsEl.style.color = "#d32f2f";
+    commonNumsEl.style.overflowWrap = "anywhere";
+
+    const commonAvgEl = document.createElement("div");
+    commonAvgEl.style.fontFamily = "monospace";
+    commonAvgEl.style.fontSize = "15px";
+    commonAvgEl.style.fontWeight = "bold";
+    commonAvgEl.style.color = "#1b5e20";
+    commonAvgEl.style.marginTop = "6px";
+
+    if (commonInfo.count > 0) {
+        commonNumsEl.textContent =
+            `Ortak Numaralar (${commonInfo.count} adet): ${commonInfo.commonNumbers.join(", ")}`;
+        commonAvgEl.textContent =
+            `Toplam: ${commonInfo.sum} | Bölme: ${commonInfo.sum} ÷ ${commonInfo.count} = ${commonInfo.averageText}`;
+    } else {
+        commonNumsEl.textContent = "Ortak Numaralar: Yok";
+        commonAvgEl.textContent = "Sonuç: Tüm seçili listelerde ortak kırmızı numara bulunamadı.";
+    }
+
+    commonBox.append(commonNumsEl, commonAvgEl);
+
+    const nonCommonWrap = document.createElement("div");
+    nonCommonWrap.style.marginTop = "12px";
+    nonCommonWrap.style.paddingTop = "10px";
+    nonCommonWrap.style.borderTop = "1px dashed #90caf9";
+
+    const nonCommonTitle = document.createElement("div");
+    nonCommonTitle.style.color = "#1976d2";
+    nonCommonTitle.style.fontWeight = "bold";
+    nonCommonTitle.style.marginBottom = "6px";
+    nonCommonTitle.textContent = "Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama)";
+
+    const nonCommonNumsEl = document.createElement("div");
+    nonCommonNumsEl.style.fontFamily = "monospace";
+    nonCommonNumsEl.style.fontSize = "14px";
+    nonCommonNumsEl.style.fontWeight = "bold";
+    nonCommonNumsEl.style.color = "#d32f2f";
+    nonCommonNumsEl.style.overflowWrap = "anywhere";
+
+    const nonCommonAvgEl = document.createElement("div");
+    nonCommonAvgEl.style.fontFamily = "monospace";
+    nonCommonAvgEl.style.fontSize = "15px";
+    nonCommonAvgEl.style.fontWeight = "bold";
+    nonCommonAvgEl.style.color = "#1b5e20";
+    nonCommonAvgEl.style.marginTop = "6px";
+
+    if (commonInfo.nonCommonCount > 0) {
+        nonCommonNumsEl.textContent =
+            `Ortak Olmayan Numaralar (${commonInfo.nonCommonCount} adet): ${commonInfo.nonCommonNumbers.join(", ")}`;
+        nonCommonAvgEl.textContent =
+            `Toplam: ${commonInfo.nonCommonSum} | Bölme: ${commonInfo.nonCommonSum} ÷ ${commonInfo.nonCommonCount} = ${commonInfo.nonCommonAverageText}`;
+    } else {
+        nonCommonNumsEl.textContent = "Ortak Olmayan Numaralar: Yok";
+        nonCommonAvgEl.textContent = "Sonuç: Ortak kırmızı numaralar dışında numara bulunamadı.";
+    }
+
+    nonCommonWrap.append(nonCommonTitle, nonCommonNumsEl, nonCommonAvgEl);
+    commonBox.appendChild(nonCommonWrap);
+
+    const driveExportBtn = document.createElement("button");
+    driveExportBtn.type = "button";
+    driveExportBtn.textContent = "Drive (İndir)";
+    driveExportBtn.style.marginTop = "10px";
+    driveExportBtn.style.background = "#1976d2";
+    driveExportBtn.addEventListener("click", () => exportAnalysisToDriveDownload(data));
+    commonBox.appendChild(driveExportBtn);
+
+    nonBlueCard.appendChild(commonBox);
+
+    card.appendChild(nonBlueCard);
+
+    return card;
+}
+
+async function renderViewGroup(group,reqId) {
+
+    const view = getEl("view-container");
+
+    if(!view || reqId !== lastRequestId) return;
+
+    const container = document.createElement("div");
+    container.className = "container";
+
+    container.innerHTML = `<h3>${escapeHTML(group.name)}</h3>`;
+
+    const hasRes =
+        group.results.main.length > 0 ||
+        group.results.joker.length > 0;
+
+    const resCard = document.createElement("div");
+    resCard.className = "card";
+
+    const mainCount = group.results.main.length;
+    const jokerCount = group.results.joker.length;
+
+    const countsLines = [`Ana: ${mainCount} adet`];
+    if (group.jokerPerSet > 0) {
+        countsLines.push(`Joker: ${jokerCount} adet`);
+    }
+
+    const mainResultLine = hasRes
+        ? 'Ana: ' + (
+            group.results.main.length
+                ? [...group.results.main].sort((a,b) => a-b).join(', ')
+                : '-'
+        )
+        : 'Girilmedi';
+
+    const jokerResultLine = group.jokerPerSet > 0
+        ? '<br>Joker: ' + (
+            group.results.joker.length
+                ? [...group.results.joker].sort((a,b) => a-b).join(', ')
+                : '-'
+        )
+        : '';
+
+    resCard.innerHTML =
+        `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;">
+            <b style="margin-bottom:0;">Çıkan Sonuçlar:</b>
+            <div style="font-size:18px;font-weight:bold;color:#1976d2;line-height:1.35;text-align:right;">
+                ${countsLines.join('<br>')}
+            </div>
+        </div>
+        <div style="margin:10px 0;font-family:monospace;background:#f0f0f0;padding:8px 10px;border-radius:4px;">
+            ${mainResultLine}${jokerResultLine}
+        </div>`;
+
+    const openBtn = document.createElement("button");
+    openBtn.textContent = "Sonuçları Gir";
+
+    openBtn.onclick = () =>
+        openResultPanel(group.max,group.id);
+
+    resCard.appendChild(openBtn);
+    container.append(resCard);
+
+    group.sets.forEach((set,i) => {
+        const setCard = document.createElement("div");
+
+        setCard.className = "card";
+        setCard.innerHTML = `<b>${i+1}. Kolon</b>`;
+
+        setCard.appendChild(
+            createBallsUI(set,group.results,i+1)
+        );
+
+        container.appendChild(setCard);
+    });
+
+    const backBtn = document.createElement("button");
+    backBtn.textContent = "Geri Dön";
+    backBtn.style.background = "#666";
+    backBtn.onclick = () => navTo("mySets");
+
+    container.appendChild(backBtn);
+
+    view.innerHTML = "";
+    view.appendChild(container);
 }
 
 function createBallsUI(set,results = null,columnNumber = null) {
@@ -3180,6 +4025,7 @@ async function deleteGroup(id) {
         selectedFourGapGroupIds = selectedFourGapGroupIds.filter(item => item !== String(id));
 
         if(String(selectedFifthGapGroupId) === String(id)) {
+            selectedFifthGapGroupId = "";
         }
 
         clearSavedComparisonOutputs();
