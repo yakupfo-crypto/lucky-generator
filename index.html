@@ -2574,80 +2574,6 @@ async function renderMySetsList(reqId) {
     );
 }
 
-function findFourNonBlueRuns(group,rowNumber) {
-    const matchingGroups = [];
-
-    if(
-        !group ||
-        !Array.isArray(group.sets) ||
-        !group.results ||
-        !Array.isArray(group.results.main) ||
-        !Number.isInteger(rowNumber) ||
-        rowNumber < 1
-    ) {
-        return matchingGroups;
-    }
-
-    const resultNumbers = new Set(
-        group.results.main.map(Number)
-    );
-
-    const totalColumns = Math.min(
-        group.sets.length,
-        1000
-    );
-
-    let pendingColumns = [];
-    let previousBlue = false;
-
-    for(let index = 0; index < totalColumns; index++) {
-        const set = group.sets[index];
-
-        if(
-            !set ||
-            !Array.isArray(set.numbers) ||
-            set.numbers.length < rowNumber
-        ) {
-            pendingColumns = [];
-            previousBlue = false;
-            continue;
-        }
-
-        const selectedBallNumber = Number(
-            set.numbers[rowNumber - 1]
-        );
-
-        if(!Number.isFinite(selectedBallNumber)) {
-            pendingColumns = [];
-            previousBlue = false;
-            continue;
-        }
-
-        const isBlue = resultNumbers.has(selectedBallNumber);
-
-        const columnNumber = index + 100;
-
-        if(isBlue) {
-
-            if(
-                previousBlue &&
-                pendingColumns.length === 4
-            ) {
-                matchingGroups.push([...pendingColumns]);
-            }
-
-            pendingColumns = [];
-            previousBlue = true;
-
-        } else if(previousBlue) {
-
-            pendingColumns.push(columnNumber);
-        }
-    }
-
-    return matchingGroups;
-}
-
 function findAllNonBlueColumnNumbers(group,rowNumber) {
     const nonBlueColumns = [];
 
@@ -3165,96 +3091,6 @@ function updateFourGapCheckboxStates(container) {
     }
 }
 
-function getDivisionIntegerGroups(value) {
-    if(value === null || value === undefined) {
-        return [];
-    }
-
-    const integerPart = String(value).split(".")[0] || "0";
-
-    return integerPart.match(/.{1,3}/g) || [];
-}
-
-function findFifthListMatches(average,fifthGroup,rowNumber) {
-    if(
-        average === null ||
-        average === undefined ||
-        !fifthGroup ||
-        !Array.isArray(fifthGroup.sets)
-    ) {
-        return [];
-    }
-
-    const groups = getDivisionIntegerGroups(average);
-
-    return groups.slice(0,4).map(groupNumber => {
-
-        if(!/^\d{3}$/.test(groupNumber)) {
-            return {
-                targetNumber:groupNumber,
-                found:false,
-                message:"3 haneli değil"
-            };
-        }
-
-        const targetColumnNumber = Number(groupNumber);
-        const targetIndex = targetColumnNumber - 100;
-        const totalColumns = Math.min(fifthGroup.sets.length,1000);
-
-        if(
-            !Number.isSafeInteger(targetColumnNumber) ||
-            targetColumnNumber < 100 ||
-            targetIndex < 0 ||
-            targetIndex >= totalColumns
-        ) {
-            return {
-                targetNumber:groupNumber,
-                found:false,
-                message:"Kolon bulunamadı"
-            };
-        }
-
-        const targetSet = fifthGroup.sets[targetIndex];
-
-        if(
-            !targetSet ||
-            !Array.isArray(targetSet.numbers) ||
-            targetSet.numbers.length < rowNumber
-        ) {
-            return {
-                targetNumber:groupNumber,
-                found:false,
-                message:"Gri sıra bulunamadı"
-            };
-        }
-
-        const ballValue = Number(
-            targetSet.numbers[rowNumber - 1]
-        );
-
-        if(!Number.isFinite(ballValue)) {
-            return {
-                targetNumber:groupNumber,
-                found:false,
-                message:"Balon bulunamadı"
-            };
-        }
-
-        const isResult =
-            Array.isArray(fifthGroup.results?.main) &&
-            fifthGroup.results.main.includes(ballValue);
-
-        return {
-            targetNumber:groupNumber,
-            columnNumber:targetColumnNumber,
-            rowNumber,
-            ballValue,
-            isResult,
-            found:true
-        };
-    });
-}
-
 async function runFourSelectedListsAnalysis() {
     if(selectedFourGapGroupIds.length !== 4) {
         alert("Karşılaştırma için tam olarak dört liste seçmelisin.");
@@ -3374,63 +3210,8 @@ async function runFourSelectedListsAnalysis() {
             id:String(group.id),
             name:group.name,
             rowNumber,
-            matches:findFourNonBlueRuns(group,rowNumber),
             nonBlueColumns:findAllNonBlueColumnNumbers(group,rowNumber)
         }));
-
-        const allSequences = [];
-
-        results.forEach(result => {
-            result.matches.forEach(sequence => {
-                const joinedNumber = sequence.join("");
-
-                if(!/^\d+$/.test(joinedNumber)) {
-                    return;
-                }
-
-                allSequences.push({
-                    listName:result.name,
-                    sequence:joinedNumber,
-                    value:BigInt(joinedNumber)
-                });
-            });
-        });
-
-        let total = 0n;
-
-        allSequences.forEach(item => {
-            total += item.value;
-        });
-
-        const count = allSequences.length;
-
-        let average = null;
-
-        if(count > 0) {
-            const divisor = BigInt(count);
-            const scale = 1000000n;
-
-            const scaled =
-                (total * scale + divisor / 2n) / divisor;
-
-            const whole = scaled / scale;
-
-            const fraction =
-                (scaled % scale)
-                    .toString()
-                    .padStart(6,"0")
-                    .replace(/0+$/,"");
-
-            average = fraction
-                ? `${whole}.${fraction}`
-                : whole.toString();
-        }
-
-        const fifthMatches = findFifthListMatches(
-            average,
-            fifthGroup,
-            rowNumber
-        );
 
         fourGapRowNumberValue = String(rowNumber);
 
@@ -3586,78 +3367,6 @@ async function autoFillAvailableRowNumbers() {
     }
 }
 
-function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
-    const allSequences = [];
-    const listSequenceCounts = [];
-
-    selectedGroups.forEach(group => {
-        const matches = findFourNonBlueRuns(group,rowNumber);
-        let groupValidCount = 0;
-
-        matches.forEach(sequence => {
-            const joinedNumber = sequence.join("");
-
-            if(!/^\d+$/.test(joinedNumber)) {
-                return;
-            }
-
-            groupValidCount++;
-            allSequences.push({
-                listName:group.name,
-                sequence:joinedNumber,
-                value:BigInt(joinedNumber)
-            });
-        });
-
-        listSequenceCounts.push({
-            groupId: String(group.id),
-            groupName: group.name,
-            count: groupValidCount
-        });
-    });
-
-    let total = 0n;
-
-    allSequences.forEach(item => {
-        total += item.value;
-    });
-
-    const count = allSequences.length;
-    let average = null;
-
-    if(count > 0) {
-        const divisor = BigInt(count);
-        const scale = 1000000n;
-        const scaled =
-            (total * scale + divisor / 2n) / divisor;
-        const whole = scaled / scale;
-        const fraction =
-            (scaled % scale)
-                .toString()
-                .padStart(6,"0")
-                .replace(/0+$/,"");
-
-        average = fraction
-            ? `${whole}.${fraction}`
-            : whole.toString();
-    }
-
-    const fifthMatches = findFifthListMatches(
-        average,
-        fifthGroup,
-        rowNumber
-    );
-
-    return {
-        rowNumber,
-        listSequenceCounts,
-        count,
-        total:total.toString(),
-        average,
-        fifthMatches
-    };
-}
-
 async function runBatchRowAnalysis() {
     const input = getEl("four-gap-row-numbers");
     const status = getEl("batch-row-number-status");
@@ -3702,7 +3411,7 @@ async function runBatchRowAnalysis() {
     try {
         setLoading(true);
 
-        const {selectedGroups,fifthGroup} =
+        const {selectedGroups} =
             await getSelectedAnalysisGroups();
 
         selectedGroups.forEach(group => {
@@ -3726,17 +3435,9 @@ async function runBatchRowAnalysis() {
             });
         });
 
-        const results = rowNumbers.map(rowNumber =>
-            calculateBatchAverage(
-                selectedGroups,
-                fifthGroup,
-                rowNumber
-            )
-        );
-
         fourGapBatchRowNumbersValue = input.value;
 
-        const statusMsg = `${results.length} sıra numarası ayrı ayrı hesaplandı.`;
+        const statusMsg = `${rowNumbers.length} sıra numarası ayrı ayrı hesaplandı.`;
         fourGapBatchStatusText = statusMsg;
 
         await queueFourGapStateSave();
