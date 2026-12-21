@@ -3534,53 +3534,6 @@ function computeCommonNonBlueRedNumbers(results) {
     };
 }
 
-function exportAnalysisToDriveDownload(data) {
-    try {
-        const rowNumber = data.rowNumber || 1;
-        const commonInfo = computeCommonNonBlueRedNumbers(data.results || []);
-        const lines = [];
-        lines.push("Lucky Generator Pro - Dışa Aktar (Drive / İndir)");
-        lines.push("Tarih: " + new Date().toISOString());
-        lines.push("Gri Sıra Numarası: " + rowNumber);
-        lines.push("");
-        lines.push("Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları (Tüm listelerde ortak, tekil):");
-        if (commonInfo.commonNumbers.length > 0) {
-            lines.push("Ortak Numaralar: " + commonInfo.commonNumbers.join(", "));
-            lines.push("Toplam: " + commonInfo.sum);
-            lines.push("Adet: " + commonInfo.count);
-            lines.push("Ortalama: " + commonInfo.sum + " ÷ " + commonInfo.count + " = " + commonInfo.averageText);
-        } else {
-            lines.push("Tüm seçili listelerde ortak kırmızı numara bulunamadı.");
-        }
-        lines.push("");
-        lines.push("Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama):");
-        if (commonInfo.nonCommonCount > 0) {
-            lines.push("Ortak Olmayan Numaralar: " + commonInfo.nonCommonNumbers.join(", "));
-            lines.push("Toplam: " + commonInfo.nonCommonSum);
-            lines.push("Adet: " + commonInfo.nonCommonCount);
-            lines.push("Ortalama: " + commonInfo.nonCommonSum + " ÷ " + commonInfo.nonCommonCount + " = " + commonInfo.nonCommonAverageText);
-        } else {
-            lines.push("Ortak olmayan kırmızı numara bulunamadı.");
-        }
-        lines.push("");
-        (data.results || []).forEach((r, idx) => {
-            lines.push((idx + 1) + ". Liste (" + r.name + "): " + (Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns.join(", ") : ""));
-        });
-
-        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "LuckyGenerator_Drive_Sira_" + rowNumber + "_" + new Date().toISOString().slice(0, 10) + ".txt";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-        ErrorHandler.report("Drive Export Error", e);
-    }
-}
-
 function renderFourGapAnalysisResults(data) {
     const card = document.createElement("div");
     card.className = "four-gap-card four-gap-results";
@@ -3715,14 +3668,6 @@ function renderFourGapAnalysisResults(data) {
 
     nonCommonWrap.append(nonCommonTitle, nonCommonNumsEl, nonCommonAvgEl);
     commonBox.appendChild(nonCommonWrap);
-
-    const driveExportBtn = document.createElement("button");
-    driveExportBtn.type = "button";
-    driveExportBtn.textContent = "Drive (İndir)";
-    driveExportBtn.style.marginTop = "10px";
-    driveExportBtn.style.background = "#1976d2";
-    driveExportBtn.addEventListener("click", () => exportAnalysisToDriveDownload(data));
-    commonBox.appendChild(driveExportBtn);
 
     nonBlueCard.appendChild(commonBox);
 
