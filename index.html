@@ -406,7 +406,6 @@ let fourGapRowNumberValue = "1";
 let fourGapBatchRowNumbersValue = "";
 let fourGapBatchStatusText = "";
 let fourGapAnalysisResults = null;
-let batchDivisionAnalysisResults = null;
 let fourGapStateSaveQueue = Promise.resolve();
 let fourGapStateLoaded = false;
 
@@ -421,7 +420,6 @@ function serializeFourGapState() {
         batchRowNumbersValue: String(fourGapBatchRowNumbersValue || ""),
         batchStatusText: String(fourGapBatchStatusText || ""),
         fourGapAnalysisResults: fourGapAnalysisResults || null,
-        batchDivisionAnalysisResults: batchDivisionAnalysisResults || null,
         updatedAt: Date.now()
     };
 }
@@ -461,11 +459,6 @@ function applySerializedFourGapState(rawState) {
     fourGapAnalysisResults =
         rawState.fourGapAnalysisResults && typeof rawState.fourGapAnalysisResults === "object"
             ? rawState.fourGapAnalysisResults
-            : null;
-
-    batchDivisionAnalysisResults =
-        Array.isArray(rawState.batchDivisionAnalysisResults)
-            ? rawState.batchDivisionAnalysisResults
             : null;
 }
 
@@ -520,7 +513,6 @@ async function restoreFourGapState(forceReload = false) {
 
 function clearSavedComparisonOutputs() {
     fourGapAnalysisResults = null;
-    batchDivisionAnalysisResults = null;
     fourGapBatchStatusText = "";
 }
 
@@ -2582,6 +2574,80 @@ async function renderMySetsList(reqId) {
     );
 }
 
+function findFourNonBlueRuns(group,rowNumber) {
+    const matchingGroups = [];
+
+    if(
+        !group ||
+        !Array.isArray(group.sets) ||
+        !group.results ||
+        !Array.isArray(group.results.main) ||
+        !Number.isInteger(rowNumber) ||
+        rowNumber < 1
+    ) {
+        return matchingGroups;
+    }
+
+    const resultNumbers = new Set(
+        group.results.main.map(Number)
+    );
+
+    const totalColumns = Math.min(
+        group.sets.length,
+        1000
+    );
+
+    let pendingColumns = [];
+    let previousBlue = false;
+
+    for(let index = 0; index < totalColumns; index++) {
+        const set = group.sets[index];
+
+        if(
+            !set ||
+            !Array.isArray(set.numbers) ||
+            set.numbers.length < rowNumber
+        ) {
+            pendingColumns = [];
+            previousBlue = false;
+            continue;
+        }
+
+        const selectedBallNumber = Number(
+            set.numbers[rowNumber - 1]
+        );
+
+        if(!Number.isFinite(selectedBallNumber)) {
+            pendingColumns = [];
+            previousBlue = false;
+            continue;
+        }
+
+        const isBlue = resultNumbers.has(selectedBallNumber);
+
+        const columnNumber = index + 100;
+
+        if(isBlue) {
+
+            if(
+                previousBlue &&
+                pendingColumns.length === 4
+            ) {
+                matchingGroups.push([...pendingColumns]);
+            }
+
+            pendingColumns = [];
+            previousBlue = true;
+
+        } else if(previousBlue) {
+
+            pendingColumns.push(columnNumber);
+        }
+    }
+
+    return matchingGroups;
+}
+
 function findAllNonBlueColumnNumbers(group,rowNumber) {
     const nonBlueColumns = [];
 
@@ -2641,8 +2707,7 @@ async function resetFourGapComparisonSection() {
         String(fourGapRowNumberValue || "1") !== "1" ||
         String(fourGapBatchRowNumbersValue || "").trim() !== "" ||
         String(fourGapBatchStatusText || "").trim() !== "" ||
-        Boolean(fourGapAnalysisResults) ||
-        (Array.isArray(batchDivisionAnalysisResults) && batchDivisionAnalysisResults.length > 0);
+        Boolean(fourGapAnalysisResults);
 
     if (!hasAnythingToClear) {
         alert("Dört Listeyi Otomatik Karşılaştır bölümünde temizlenecek işlem veya seçim bulunmuyor.");
@@ -3100,6 +3165,96 @@ function updateFourGapCheckboxStates(container) {
     }
 }
 
+function getDivisionIntegerGroups(value) {
+    if(value === null || value === undefined) {
+        return [];
+    }
+
+    const integerPart = String(value).split(".")[0] || "0";
+
+    return integerPart.match(/.{1,3}/g) || [];
+}
+
+function findFifthListMatches(average,fifthGroup,rowNumber) {
+    if(
+        average === null ||
+        average === undefined ||
+        !fifthGroup ||
+        !Array.isArray(fifthGroup.sets)
+    ) {
+        return [];
+    }
+
+    const groups = getDivisionIntegerGroups(average);
+
+    return groups.slice(0,4).map(groupNumber => {
+
+        if(!/^\d{3}$/.test(groupNumber)) {
+            return {
+                targetNumber:groupNumber,
+                found:false,
+                message:"3 haneli değil"
+            };
+        }
+
+        const targetColumnNumber = Number(groupNumber);
+        const targetIndex = targetColumnNumber - 100;
+        const totalColumns = Math.min(fifthGroup.sets.length,1000);
+
+        if(
+            !Number.isSafeInteger(targetColumnNumber) ||
+            targetColumnNumber < 100 ||
+            targetIndex < 0 ||
+            targetIndex >= totalColumns
+        ) {
+            return {
+                targetNumber:groupNumber,
+                found:false,
+                message:"Kolon bulunamadı"
+            };
+        }
+
+        const targetSet = fifthGroup.sets[targetIndex];
+
+        if(
+            !targetSet ||
+            !Array.isArray(targetSet.numbers) ||
+            targetSet.numbers.length < rowNumber
+        ) {
+            return {
+                targetNumber:groupNumber,
+                found:false,
+                message:"Gri sıra bulunamadı"
+            };
+        }
+
+        const ballValue = Number(
+            targetSet.numbers[rowNumber - 1]
+        );
+
+        if(!Number.isFinite(ballValue)) {
+            return {
+                targetNumber:groupNumber,
+                found:false,
+                message:"Balon bulunamadı"
+            };
+        }
+
+        const isResult =
+            Array.isArray(fifthGroup.results?.main) &&
+            fifthGroup.results.main.includes(ballValue);
+
+        return {
+            targetNumber:groupNumber,
+            columnNumber:targetColumnNumber,
+            rowNumber,
+            ballValue,
+            isResult,
+            found:true
+        };
+    });
+}
+
 async function runFourSelectedListsAnalysis() {
     if(selectedFourGapGroupIds.length !== 4) {
         alert("Karşılaştırma için tam olarak dört liste seçmelisin.");
@@ -3282,17 +3437,6 @@ async function runFourSelectedListsAnalysis() {
         fourGapAnalysisResults = {
             rowNumber,
             results,
-            allSequences: allSequences.map(item => ({
-                listName: item.listName,
-                sequence: item.sequence
-            })),
-            total:total.toString(),
-            count,
-            average,
-            fifthGroupId:String(fifthGroup.id),
-            fifthGroupName:fifthGroup.name,
-            fifthGroup:fifthGroup,
-            fifthMatches
         };
 
         await queueFourGapStateSave();
@@ -3442,6 +3586,78 @@ async function autoFillAvailableRowNumbers() {
     }
 }
 
+function calculateBatchAverage(selectedGroups,fifthGroup,rowNumber) {
+    const allSequences = [];
+    const listSequenceCounts = [];
+
+    selectedGroups.forEach(group => {
+        const matches = findFourNonBlueRuns(group,rowNumber);
+        let groupValidCount = 0;
+
+        matches.forEach(sequence => {
+            const joinedNumber = sequence.join("");
+
+            if(!/^\d+$/.test(joinedNumber)) {
+                return;
+            }
+
+            groupValidCount++;
+            allSequences.push({
+                listName:group.name,
+                sequence:joinedNumber,
+                value:BigInt(joinedNumber)
+            });
+        });
+
+        listSequenceCounts.push({
+            groupId: String(group.id),
+            groupName: group.name,
+            count: groupValidCount
+        });
+    });
+
+    let total = 0n;
+
+    allSequences.forEach(item => {
+        total += item.value;
+    });
+
+    const count = allSequences.length;
+    let average = null;
+
+    if(count > 0) {
+        const divisor = BigInt(count);
+        const scale = 1000000n;
+        const scaled =
+            (total * scale + divisor / 2n) / divisor;
+        const whole = scaled / scale;
+        const fraction =
+            (scaled % scale)
+                .toString()
+                .padStart(6,"0")
+                .replace(/0+$/,"");
+
+        average = fraction
+            ? `${whole}.${fraction}`
+            : whole.toString();
+    }
+
+    const fifthMatches = findFifthListMatches(
+        average,
+        fifthGroup,
+        rowNumber
+    );
+
+    return {
+        rowNumber,
+        listSequenceCounts,
+        count,
+        total:total.toString(),
+        average,
+        fifthMatches
+    };
+}
+
 async function runBatchRowAnalysis() {
     const input = getEl("four-gap-row-numbers");
     const status = getEl("batch-row-number-status");
@@ -3519,7 +3735,6 @@ async function runBatchRowAnalysis() {
         );
 
         fourGapBatchRowNumbersValue = input.value;
-        batchDivisionAnalysisResults = results;
 
         const statusMsg = `${results.length} sıra numarası ayrı ayrı hesaplandı.`;
         fourGapBatchStatusText = statusMsg;
@@ -3536,6 +3751,132 @@ async function runBatchRowAnalysis() {
 
     } finally {
         setLoading(false);
+    }
+}
+
+function computeCommonNonBlueRedNumbers(results) {
+    if (!Array.isArray(results) || results.length === 0) {
+        return {
+            lists: [],
+            commonNumbers: [],
+            nonCommonNumbers: [],
+            sum: 0,
+            count: 0,
+            average: null,
+            averageText: "Hesaplanamadı",
+            nonCommonSum: 0,
+            nonCommonCount: 0,
+            nonCommonAverage: null,
+            nonCommonAverageText: "Hesaplanamadı"
+        };
+    }
+
+    const listSets = results.map(r => {
+        const arr = Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns : [];
+        const uniqueNums = Array.from(new Set(
+            arr.map(n => Number(n)).filter(n => Number.isFinite(n))
+        )).sort((a, b) => a - b);
+        return {
+            name: r.name || "",
+            numbers: uniqueNums,
+            set: new Set(uniqueNums)
+        };
+    });
+
+    const firstNums = listSets[0].numbers;
+    const commonNumbers = firstNums.filter(num =>
+        listSets.every(entry => entry.set.has(num))
+    );
+    const commonSet = new Set(commonNumbers);
+
+    const nonCommonNumbers = [];
+    results.forEach(r => {
+        const arr = Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns : [];
+        arr.forEach(n => {
+            const num = Number(n);
+            if (Number.isFinite(num) && !commonSet.has(num)) {
+                nonCommonNumbers.push(num);
+            }
+        });
+    });
+    nonCommonNumbers.sort((a, b) => a - b);
+
+    const count = commonNumbers.length;
+    const sum = count > 0 ? commonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const avgRaw = count > 0 ? sum / count : null;
+    const averageText = count > 0
+        ? (Number.isInteger(avgRaw)
+            ? String(avgRaw)
+            : avgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak numara bulunamadı";
+
+    const nonCommonCount = nonCommonNumbers.length;
+    const nonCommonSum = nonCommonCount > 0 ? nonCommonNumbers.reduce((acc, v) => acc + v, 0) : 0;
+    const nonCommonAvgRaw = nonCommonCount > 0 ? nonCommonSum / nonCommonCount : null;
+    const nonCommonAverageText = nonCommonCount > 0
+        ? (Number.isInteger(nonCommonAvgRaw)
+            ? String(nonCommonAvgRaw)
+            : nonCommonAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, ""))
+        : "Ortak olmayan numara bulunamadı";
+
+    return {
+        commonNumbers,
+        nonCommonNumbers,
+        sum,
+        count,
+        average: avgRaw,
+        averageText,
+        nonCommonSum,
+        nonCommonCount,
+        nonCommonAverage: nonCommonAvgRaw,
+        nonCommonAverageText
+    };
+}
+
+function exportAnalysisToDriveDownload(data) {
+    try {
+        const rowNumber = data.rowNumber || 1;
+        const commonInfo = computeCommonNonBlueRedNumbers(data.results || []);
+        const lines = [];
+        lines.push("Lucky Generator Pro - Dışa Aktar (Drive / İndir)");
+        lines.push("Tarih: " + new Date().toISOString());
+        lines.push("Gri Sıra Numarası: " + rowNumber);
+        lines.push("");
+        lines.push("Seçilen Listelerdeki Mavi Olmayan Balonların Kırmızı Numaraları (Tüm listelerde ortak, tekil):");
+        if (commonInfo.commonNumbers.length > 0) {
+            lines.push("Ortak Numaralar: " + commonInfo.commonNumbers.join(", "));
+            lines.push("Toplam: " + commonInfo.sum);
+            lines.push("Adet: " + commonInfo.count);
+            lines.push("Ortalama: " + commonInfo.sum + " ÷ " + commonInfo.count + " = " + commonInfo.averageText);
+        } else {
+            lines.push("Tüm seçili listelerde ortak kırmızı numara bulunamadı.");
+        }
+        lines.push("");
+        lines.push("Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama):");
+        if (commonInfo.nonCommonCount > 0) {
+            lines.push("Ortak Olmayan Numaralar: " + commonInfo.nonCommonNumbers.join(", "));
+            lines.push("Toplam: " + commonInfo.nonCommonSum);
+            lines.push("Adet: " + commonInfo.nonCommonCount);
+            lines.push("Ortalama: " + commonInfo.nonCommonSum + " ÷ " + commonInfo.nonCommonCount + " = " + commonInfo.nonCommonAverageText);
+        } else {
+            lines.push("Ortak olmayan kırmızı numara bulunamadı.");
+        }
+        lines.push("");
+        (data.results || []).forEach((r, idx) => {
+            lines.push((idx + 1) + ". Liste (" + r.name + "): " + (Array.isArray(r.nonBlueColumns) ? r.nonBlueColumns.join(", ") : ""));
+        });
+
+        const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "LuckyGenerator_Drive_Sira_" + rowNumber + "_" + new Date().toISOString().slice(0, 10) + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        ErrorHandler.report("Drive Export Error", e);
     }
 }
 
