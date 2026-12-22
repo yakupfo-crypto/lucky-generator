@@ -406,6 +406,7 @@ let fourGapRowNumberValue = "1";
 let fourGapBatchRowNumbersValue = "";
 let fourGapBatchStatusText = "";
 let fourGapAnalysisResults = null;
+let fourGapBatchAnalysisResults = null;
 let fourGapStateSaveQueue = Promise.resolve();
 let fourGapStateLoaded = false;
 
@@ -420,6 +421,7 @@ function serializeFourGapState() {
         batchRowNumbersValue: String(fourGapBatchRowNumbersValue || ""),
         batchStatusText: String(fourGapBatchStatusText || ""),
         fourGapAnalysisResults: fourGapAnalysisResults || null,
+        fourGapBatchAnalysisResults: fourGapBatchAnalysisResults || null,
         updatedAt: Date.now()
     };
 }
@@ -459,6 +461,11 @@ function applySerializedFourGapState(rawState) {
     fourGapAnalysisResults =
         rawState.fourGapAnalysisResults && typeof rawState.fourGapAnalysisResults === "object"
             ? rawState.fourGapAnalysisResults
+            : null;
+
+    fourGapBatchAnalysisResults =
+        rawState.fourGapBatchAnalysisResults && typeof rawState.fourGapBatchAnalysisResults === "object"
+            ? rawState.fourGapBatchAnalysisResults
             : null;
 }
 
@@ -513,6 +520,7 @@ async function restoreFourGapState(forceReload = false) {
 
 function clearSavedComparisonOutputs() {
     fourGapAnalysisResults = null;
+    fourGapBatchAnalysisResults = null;
     fourGapBatchStatusText = "";
 }
 
@@ -2561,6 +2569,12 @@ async function renderMySetsList(reqId) {
         );
     }
 
+    if(fourGapBatchAnalysisResults) {
+        container.appendChild(
+            renderBatchRowAnalysisResults(fourGapBatchAnalysisResults)
+        );
+    }
+
     view.appendChild(container);
 
     getEl("btn-export-backup").addEventListener(
@@ -2633,7 +2647,8 @@ async function resetFourGapComparisonSection() {
         String(fourGapRowNumberValue || "1") !== "1" ||
         String(fourGapBatchRowNumbersValue || "").trim() !== "" ||
         String(fourGapBatchStatusText || "").trim() !== "" ||
-        Boolean(fourGapAnalysisResults);
+        Boolean(fourGapAnalysisResults) ||
+        Boolean(fourGapBatchAnalysisResults);
 
     if (!hasAnythingToClear) {
         alert("Dört Listeyi Otomatik Karşılaştır bölümünde temizlenecek işlem veya seçim bulunmuyor.");
@@ -2653,6 +2668,10 @@ async function resetFourGapComparisonSection() {
     const oldOutput = getEl("four-gap-analysis-output");
     if (oldOutput) {
         oldOutput.remove();
+    }
+    const oldBatchOutput = getEl("four-gap-batch-analysis-output");
+    if (oldBatchOutput) {
+        oldBatchOutput.remove();
     }
 
     const selectionCard = document.querySelector(".four-gap-select-card");
@@ -2711,6 +2730,12 @@ function clearFourGapAnalysisOutput() {
 
     if(oldOutput) {
         oldOutput.remove();
+    }
+
+    const oldBatchOutput = getEl("four-gap-batch-analysis-output");
+
+    if(oldBatchOutput) {
+        oldBatchOutput.remove();
     }
 
     const batchStatus = getEl("batch-row-number-status");
@@ -3304,8 +3329,7 @@ async function runFourSelectedListsAnalysis() {
             rowNumber,
             results,
             fifthListCommonMatch,
-            fifthListNonCommonMatch,
-            showBatchSummaryBoxes: false
+            fifthListNonCommonMatch
         };
 
         await queueFourGapStateSave();
@@ -3523,14 +3547,117 @@ async function runBatchRowAnalysis() {
             });
         });
 
+        const {fifthGroup} = await getSelectedAnalysisGroups();
+        const fifthTotalColumns = Math.min(fifthGroup.sets.length, 1000);
+
+        const items = rowNumbers.map(rowNumber => {
+            const results = selectedGroups.map(group => ({
+                id: String(group.id),
+                name: group.name,
+                rowNumber,
+                nonBlueColumns: findAllNonBlueColumnNumbers(group, rowNumber)
+            }));
+
+            const commonInfoForFifth = computeCommonNonBlueRedNumbers(results);
+
+            let fifthListCommonMatch = null;
+            if (commonInfoForFifth.count > 0 && Number.isFinite(commonInfoForFifth.average)) {
+                const targetRedNumber = Math.trunc(commonInfoForFifth.average);
+                const colIndex = targetRedNumber - 100;
+                if (colIndex >= 0 && colIndex < fifthTotalColumns) {
+                    const fifthSet = fifthGroup.sets[colIndex];
+                    if (
+                        fifthSet &&
+                        Array.isArray(fifthSet.numbers) &&
+                        fifthSet.numbers.length >= rowNumber &&
+                        Number.isFinite(Number(fifthSet.numbers[rowNumber - 1]))
+                    ) {
+                        const ballNumber = Number(fifthSet.numbers[rowNumber - 1]);
+                        const isResultSelected = Array.isArray(fifthGroup.results?.main) &&
+                            fifthGroup.results.main.map(Number).includes(ballNumber);
+                        fifthListCommonMatch = {
+                            found: true,
+                            groupName: fifthGroup.name,
+                            redNumber: targetRedNumber,
+                            rowNumber: rowNumber,
+                            ballNumber: ballNumber,
+                            isResultSelected: isResultSelected
+                        };
+                    } else {
+                        fifthListCommonMatch = {
+                            found: false,
+                            groupName: fifthGroup.name,
+                            redNumber: targetRedNumber,
+                            reason: `Beşinci listede kırmızı ${targetRedNumber} numaralı kolonda gri ${rowNumber} sıra numaralı ana balon bulunamadı.`
+                        };
+                    }
+                } else {
+                    fifthListCommonMatch = {
+                        found: false,
+                        groupName: fifthGroup.name,
+                        redNumber: targetRedNumber,
+                        reason: `Beşinci listede kırmızı ${targetRedNumber} numaralı kolon bulunamadı.`
+                    };
+                }
+            }
+
+            let fifthListNonCommonMatch = null;
+            if (commonInfoForFifth.nonCommonCount > 0 && Number.isFinite(commonInfoForFifth.nonCommonAverage)) {
+                const targetNonCommonRedNumber = Math.trunc(commonInfoForFifth.nonCommonAverage);
+                const nonCommonColIndex = targetNonCommonRedNumber - 100;
+                if (nonCommonColIndex >= 0 && nonCommonColIndex < fifthTotalColumns) {
+                    const fifthSet = fifthGroup.sets[nonCommonColIndex];
+                    if (
+                        fifthSet &&
+                        Array.isArray(fifthSet.numbers) &&
+                        fifthSet.numbers.length >= rowNumber &&
+                        Number.isFinite(Number(fifthSet.numbers[rowNumber - 1]))
+                    ) {
+                        const ballNumber = Number(fifthSet.numbers[rowNumber - 1]);
+                        const isResultSelected = Array.isArray(fifthGroup.results?.main) &&
+                            fifthGroup.results.main.map(Number).includes(ballNumber);
+                        fifthListNonCommonMatch = {
+                            found: true,
+                            groupName: fifthGroup.name,
+                            redNumber: targetNonCommonRedNumber,
+                            rowNumber: rowNumber,
+                            ballNumber: ballNumber,
+                            isResultSelected: isResultSelected
+                        };
+                    } else {
+                        fifthListNonCommonMatch = {
+                            found: false,
+                            groupName: fifthGroup.name,
+                            redNumber: targetNonCommonRedNumber,
+                            reason: `Beşinci listede kırmızı ${targetNonCommonRedNumber} numaralı kolonda gri ${rowNumber} sıra numaralı ana balon bulunamadı.`
+                        };
+                    }
+                } else {
+                    fifthListNonCommonMatch = {
+                        found: false,
+                        groupName: fifthGroup.name,
+                        redNumber: targetNonCommonRedNumber,
+                        reason: `Beşinci listede kırmızı ${targetNonCommonRedNumber} numaralı kolon bulunamadı.`
+                    };
+                }
+            }
+
+            return {
+                rowNumber,
+                results,
+                fifthListCommonMatch,
+                fifthListNonCommonMatch
+            };
+        });
+
         fourGapBatchRowNumbersValue = input.value;
+        fourGapBatchAnalysisResults = {
+            rowNumbers,
+            items
+        };
 
         const statusMsg = `${rowNumbers.length} sıra numarası ayrı ayrı hesaplandı.`;
         fourGapBatchStatusText = statusMsg;
-
-        if(fourGapAnalysisResults) {
-            fourGapAnalysisResults.showBatchSummaryBoxes = true;
-        }
 
         await queueFourGapStateSave();
 
@@ -3538,18 +3665,26 @@ async function runBatchRowAnalysis() {
             status.textContent = statusMsg;
         }
 
-        if(fourGapAnalysisResults) {
-            const updatedOutput = renderFourGapAnalysisResults(fourGapAnalysisResults);
-            const oldOutput = getEl("four-gap-analysis-output");
-            if(oldOutput) {
-                oldOutput.replaceWith(updatedOutput);
+        const batchOutput = renderBatchRowAnalysisResults(fourGapBatchAnalysisResults);
+        const oldBatchOutput = getEl("four-gap-batch-analysis-output");
+        if (oldBatchOutput) {
+            oldBatchOutput.replaceWith(batchOutput);
+        } else {
+            const singleOutput = getEl("four-gap-analysis-output");
+            if (singleOutput) {
+                singleOutput.after(batchOutput);
             } else {
                 const selectionCard = document.querySelector(".four-gap-select-card");
-                if(selectionCard) {
-                    selectionCard.after(updatedOutput);
+                if (selectionCard) {
+                    selectionCard.after(batchOutput);
                 }
             }
         }
+
+        batchOutput.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
 
     } catch(e) {
         ErrorHandler.report("Batch Row Analysis Error",e);
@@ -3639,6 +3774,172 @@ function computeCommonNonBlueRedNumbers(results) {
     };
 }
 
+function renderBatchRowAnalysisResults(batchData) {
+    const container = document.createElement("div");
+    container.className = "four-gap-card four-gap-results";
+    container.id = "four-gap-batch-analysis-output";
+
+    const items = Array.isArray(batchData?.items) ? batchData.items : [];
+
+    const headerTitle = document.createElement("b");
+    headerTitle.style.color = "#1976d2";
+    headerTitle.textContent = `Toplu Hesaplama Sonuçları (${items.length} sıra)`;
+    container.appendChild(headerTitle);
+
+    items.forEach(item => {
+        const rowNumber = item.rowNumber || 1;
+        const commonInfo = computeCommonNonBlueRedNumbers(item.results || []);
+
+        const rowLabel = document.createElement("div");
+        rowLabel.className = "four-gap-list-title";
+        rowLabel.style.marginTop = "14px";
+        rowLabel.textContent = `Gri Sıra ${rowNumber}`;
+        container.appendChild(rowLabel);
+
+        const commonBox = document.createElement("div");
+        commonBox.style.marginTop = "6px";
+        commonBox.style.padding = "12px";
+        commonBox.style.background = "#eef6ff";
+        commonBox.style.border = "1px solid #90caf9";
+        commonBox.style.borderRadius = "8px";
+
+        const commonTitle = document.createElement("div");
+        commonTitle.style.color = "#1976d2";
+        commonTitle.style.fontWeight = "bold";
+        commonTitle.style.marginBottom = "6px";
+        commonTitle.textContent = "Tüm Seçili Listelerde Ortak Kırmızı Numaralar (Tekil Toplam / Ortalama)";
+        commonBox.appendChild(commonTitle);
+
+        const commonAvgRow = document.createElement("div");
+        commonAvgRow.style.display = "flex";
+        commonAvgRow.style.flexWrap = "wrap";
+        commonAvgRow.style.alignItems = "center";
+        commonAvgRow.style.gap = "10px";
+        commonAvgRow.style.marginTop = "6px";
+
+        const commonAvgEl = document.createElement("div");
+        commonAvgEl.style.fontFamily = "monospace";
+        commonAvgEl.style.fontSize = "15px";
+        commonAvgEl.style.fontWeight = "bold";
+        commonAvgEl.style.color = "#1b5e20";
+
+        if (commonInfo.count > 0) {
+            commonAvgEl.textContent =
+                `Toplam: ${commonInfo.sum} | Bölme: ${commonInfo.sum} ÷ ${commonInfo.count} = ${commonInfo.averageText}`;
+        } else {
+            commonAvgEl.textContent = "Sonuç: Tüm seçili listelerde ortak kırmızı numara bulunamadı.";
+        }
+
+        commonAvgRow.appendChild(commonAvgEl);
+
+        if (item.fifthListCommonMatch && commonInfo.count > 0) {
+            const match = item.fifthListCommonMatch;
+            if (match.found) {
+                const matchWrap = document.createElement("div");
+                matchWrap.className = "ball-item";
+                matchWrap.style.marginLeft = "4px";
+                matchWrap.title = `${match.groupName} - Kırmızı ${match.redNumber} / Gri Sıra ${match.rowNumber}`;
+
+                const orderEl = document.createElement("div");
+                orderEl.className = "ball-order";
+                orderEl.textContent = match.redNumber;
+
+                const indexEl = document.createElement("div");
+                indexEl.className = "ball-index";
+                indexEl.textContent = match.rowNumber;
+
+                const ballEl = document.createElement("div");
+                ballEl.className = "ball selected" + (match.isResultSelected ? " result-selected" : "");
+                ballEl.textContent = match.ballNumber;
+
+                matchWrap.append(orderEl, indexEl, ballEl);
+                commonAvgRow.appendChild(matchWrap);
+            } else if (match.reason) {
+                const notFoundEl = document.createElement("span");
+                notFoundEl.style.fontSize = "12px";
+                notFoundEl.style.color = "#d32f2f";
+                notFoundEl.style.fontWeight = "bold";
+                notFoundEl.textContent = `(${match.reason})`;
+                commonAvgRow.appendChild(notFoundEl);
+            }
+        }
+
+        commonBox.appendChild(commonAvgRow);
+
+        const nonCommonWrap = document.createElement("div");
+        nonCommonWrap.style.marginTop = "12px";
+        nonCommonWrap.style.paddingTop = "10px";
+        nonCommonWrap.style.borderTop = "1px dashed #90caf9";
+
+        const nonCommonTitle = document.createElement("div");
+        nonCommonTitle.style.color = "#1976d2";
+        nonCommonTitle.style.fontWeight = "bold";
+        nonCommonTitle.style.marginBottom = "6px";
+        nonCommonTitle.textContent = "Ortak Kırmızı Numaralar Dışındaki Numaralar (Toplam / Ortalama)";
+
+        const nonCommonAvgEl = document.createElement("div");
+        nonCommonAvgEl.style.fontFamily = "monospace";
+        nonCommonAvgEl.style.fontSize = "15px";
+        nonCommonAvgEl.style.fontWeight = "bold";
+        nonCommonAvgEl.style.color = "#1b5e20";
+        nonCommonAvgEl.style.marginTop = "6px";
+
+        if (commonInfo.nonCommonCount > 0) {
+            nonCommonAvgEl.textContent =
+                `Toplam: ${commonInfo.nonCommonSum} | Bölme: ${commonInfo.nonCommonSum} ÷ ${commonInfo.nonCommonCount} = ${commonInfo.nonCommonAverageText}`;
+        } else {
+            nonCommonAvgEl.textContent = "Sonuç: Ortak kırmızı numaralar dışında numara bulunamadı.";
+        }
+
+        nonCommonWrap.append(nonCommonTitle, nonCommonAvgEl);
+
+        if (item.fifthListNonCommonMatch && commonInfo.nonCommonCount > 0) {
+            const ncMatch = item.fifthListNonCommonMatch;
+            const ncMatchRow = document.createElement("div");
+            ncMatchRow.style.display = "flex";
+            ncMatchRow.style.flexWrap = "wrap";
+            ncMatchRow.style.alignItems = "center";
+            ncMatchRow.style.gap = "10px";
+            ncMatchRow.style.marginTop = "8px";
+
+            if (ncMatch.found) {
+                const matchWrap = document.createElement("div");
+                matchWrap.className = "ball-item";
+                matchWrap.title = `${ncMatch.groupName} - Kırmızı ${ncMatch.redNumber} / Gri Sıra ${ncMatch.rowNumber}`;
+
+                const orderEl = document.createElement("div");
+                orderEl.className = "ball-order";
+                orderEl.textContent = ncMatch.redNumber;
+
+                const indexEl = document.createElement("div");
+                indexEl.className = "ball-index";
+                indexEl.textContent = ncMatch.rowNumber;
+
+                const ballEl = document.createElement("div");
+                ballEl.className = "ball selected" + (ncMatch.isResultSelected ? " result-selected" : "");
+                ballEl.textContent = ncMatch.ballNumber;
+
+                matchWrap.append(orderEl, indexEl, ballEl);
+                ncMatchRow.appendChild(matchWrap);
+            } else if (ncMatch.reason) {
+                const notFoundEl = document.createElement("span");
+                notFoundEl.style.fontSize = "12px";
+                notFoundEl.style.color = "#d32f2f";
+                notFoundEl.style.fontWeight = "bold";
+                notFoundEl.textContent = `(${ncMatch.reason})`;
+                ncMatchRow.appendChild(notFoundEl);
+            }
+
+            nonCommonWrap.appendChild(ncMatchRow);
+        }
+
+        commonBox.appendChild(nonCommonWrap);
+        container.appendChild(commonBox);
+    });
+
+    return container;
+}
+
 function renderFourGapAnalysisResults(data) {
     const card = document.createElement("div");
     card.className = "four-gap-card four-gap-results";
@@ -3695,7 +3996,6 @@ function renderFourGapAnalysisResults(data) {
         }
     });
 
-    if (data.showBatchSummaryBoxes) {
     const commonInfo = computeCommonNonBlueRedNumbers(data.results || []);
     const commonBox = document.createElement("div");
     commonBox.style.marginTop = "14px";
@@ -3856,7 +4156,6 @@ function renderFourGapAnalysisResults(data) {
     commonBox.appendChild(nonCommonWrap);
 
     nonBlueCard.appendChild(commonBox);
-    }
 
     card.appendChild(nonBlueCard);
 
