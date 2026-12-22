@@ -3258,10 +3258,53 @@ async function runFourSelectedListsAnalysis() {
             }
         }
 
+        // Ortak olmayan kırmızı numaraların toplam/ortalama bölme sonucunun tam kısmını (noktadan önceki) beşinci listede ara
+        let fifthListNonCommonMatch = null;
+        if (commonInfoForFifth.nonCommonCount > 0 && Number.isFinite(commonInfoForFifth.nonCommonAverage)) {
+            const targetNonCommonRedNumber = Math.trunc(commonInfoForFifth.nonCommonAverage);
+            const nonCommonColIndex = targetNonCommonRedNumber - 100;
+            if (nonCommonColIndex >= 0 && nonCommonColIndex < fifthTotalColumns) {
+                const fifthSet = fifthGroup.sets[nonCommonColIndex];
+                if (
+                    fifthSet &&
+                    Array.isArray(fifthSet.numbers) &&
+                    fifthSet.numbers.length >= rowNumber &&
+                    Number.isFinite(Number(fifthSet.numbers[rowNumber - 1]))
+                ) {
+                    const ballNumber = Number(fifthSet.numbers[rowNumber - 1]);
+                    const isResultSelected = Array.isArray(fifthGroup.results?.main) &&
+                        fifthGroup.results.main.map(Number).includes(ballNumber);
+                    fifthListNonCommonMatch = {
+                        found: true,
+                        groupName: fifthGroup.name,
+                        redNumber: targetNonCommonRedNumber,
+                        rowNumber: rowNumber,
+                        ballNumber: ballNumber,
+                        isResultSelected: isResultSelected
+                    };
+                } else {
+                    fifthListNonCommonMatch = {
+                        found: false,
+                        groupName: fifthGroup.name,
+                        redNumber: targetNonCommonRedNumber,
+                        reason: `Beşinci listede kırmızı ${targetNonCommonRedNumber} numaralı kolonda gri ${rowNumber} sıra numaralı ana balon bulunamadı.`
+                    };
+                }
+            } else {
+                fifthListNonCommonMatch = {
+                    found: false,
+                    groupName: fifthGroup.name,
+                    redNumber: targetNonCommonRedNumber,
+                    reason: `Beşinci listede kırmızı ${targetNonCommonRedNumber} numaralı kolon bulunamadı.`
+                };
+            }
+        }
+
         fourGapAnalysisResults = {
             rowNumber,
             results,
-            fifthListCommonMatch
+            fifthListCommonMatch,
+            fifthListNonCommonMatch
         };
 
         await queueFourGapStateSave();
@@ -3751,6 +3794,46 @@ function renderFourGapAnalysisResults(data) {
     }
 
     nonCommonWrap.append(nonCommonTitle, nonCommonNumsEl, nonCommonAvgEl);
+
+    if (data.fifthListNonCommonMatch && commonInfo.nonCommonCount > 0) {
+        const ncMatch = data.fifthListNonCommonMatch;
+        const ncMatchRow = document.createElement("div");
+        ncMatchRow.style.display = "flex";
+        ncMatchRow.style.flexWrap = "wrap";
+        ncMatchRow.style.alignItems = "center";
+        ncMatchRow.style.gap = "10px";
+        ncMatchRow.style.marginTop = "8px";
+
+        if (ncMatch.found) {
+            const matchWrap = document.createElement("div");
+            matchWrap.className = "ball-item";
+            matchWrap.title = `${ncMatch.groupName} - Kırmızı ${ncMatch.redNumber} / Gri Sıra ${ncMatch.rowNumber}`;
+
+            const orderEl = document.createElement("div");
+            orderEl.className = "ball-order";
+            orderEl.textContent = ncMatch.redNumber;
+
+            const indexEl = document.createElement("div");
+            indexEl.className = "ball-index";
+            indexEl.textContent = ncMatch.rowNumber;
+
+            const ballEl = document.createElement("div");
+            ballEl.className = "ball selected" + (ncMatch.isResultSelected ? " result-selected" : "");
+            ballEl.textContent = ncMatch.ballNumber;
+
+            matchWrap.append(orderEl, indexEl, ballEl);
+            ncMatchRow.appendChild(matchWrap);
+        } else if (ncMatch.reason) {
+            const notFoundEl = document.createElement("span");
+            notFoundEl.style.fontSize = "12px";
+            notFoundEl.style.color = "#d32f2f";
+            notFoundEl.style.fontWeight = "bold";
+            notFoundEl.textContent = `(${ncMatch.reason})`;
+            ncMatchRow.appendChild(notFoundEl);
+        }
+
+        nonCommonWrap.appendChild(ncMatchRow);
+    }
     commonBox.appendChild(nonCommonWrap);
 
     nonBlueCard.appendChild(commonBox);
