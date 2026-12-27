@@ -312,78 +312,6 @@
         color:#1976d2;
         margin:0;
     }
-
-    .single-blue-order-box{
-        margin-top:12px;
-        padding:10px;
-        background:#f7fbff;
-        border:1px solid #bbdefb;
-        border-radius:8px;
-    }
-    .single-blue-order-title{
-        font-size:13px;
-        font-weight:bold;
-        color:#1976d2;
-        margin-bottom:6px;
-    }
-    .single-blue-order-item{
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:8px;
-        padding:6px 8px;
-        background:#fff;
-        border:1px solid #e0e0e0;
-        border-radius:6px;
-        margin-bottom:5px;
-        font-size:13px;
-    }
-    .single-blue-order-item-name{
-        flex:1;
-        min-width:0;
-        overflow-wrap:anywhere;
-        font-weight:bold;
-        color:#333;
-    }
-    .single-blue-order-btns{
-        display:flex;
-        gap:4px;
-        flex-shrink:0;
-    }
-    .single-blue-order-btns button{
-        width:auto;
-        margin:0;
-        padding:4px 9px;
-        font-size:12px;
-        background:#1976d2;
-    }
-    .single-blue-order-btns button:disabled{
-        background:#ccc;
-        cursor:not-allowed;
-    }
-    .single-blue-details-card{
-        background:white;
-        padding:15px;
-        border-radius:10px;
-        margin-bottom:15px;
-        box-shadow:0 2px 6px rgba(0,0,0,0.1);
-        border:1px solid #90caf9;
-    }
-    .single-blue-list-block{
-        padding:12px;
-        background:#f7fbff;
-        border:1px solid #bbdefb;
-        border-radius:8px;
-        margin-top:10px;
-    }
-    .single-blue-list-heading{
-        font-weight:bold;
-        color:#1976d2;
-        font-size:15px;
-        margin-bottom:8px;
-        overflow-wrap:anywhere;
-    }
-
     #single-blue-row-numbers{
         width:100%;
         min-height:70px;
@@ -394,6 +322,42 @@
         font-size:15px;
         line-height:1.5;
         resize:vertical;
+    }
+    .single-blue-consolidated-card{
+        margin-top:12px;
+        padding:12px;
+        background:#fff;
+        border:1px solid #90caf9;
+        border-radius:8px;
+    }
+    .single-blue-consolidated-title{
+        font-weight:bold;
+        color:#1976d2;
+        margin-bottom:8px;
+        font-size:14px;
+    }
+    .single-blue-consolidated-list{
+        padding:8px 10px;
+        border:1px solid #e0e0e0;
+        border-radius:6px;
+        background:#f7fbff;
+        margin-bottom:8px;
+    }
+    .single-blue-consolidated-list:last-child{
+        margin-bottom:0;
+    }
+    .single-blue-consolidated-list-header{
+        font-weight:bold;
+        color:#1976d2;
+        margin-bottom:6px;
+        font-size:14px;
+    }
+    .single-blue-consolidated-chips{
+        font-family:monospace;
+        font-size:13px;
+        color:#333;
+        line-height:1.6;
+        word-break:break-word;
     }
 </style>
 </head>
@@ -2696,11 +2660,7 @@ async function renderMySetsList(reqId) {
         );
     }
 
-    const singleBlueCard = createSingleBlueSectionCard(groups);
-    container.appendChild(singleBlueCard);
-    if (singleBlueLastResults && Array.isArray(singleBlueLastResults.matches) && singleBlueLastResults.matches.length > 0) {
-        container.appendChild(renderSingleBlueDetailsCard(singleBlueLastResults));
-    }
+    container.appendChild(createSingleBlueSectionCard(groups));
 
     view.appendChild(container);
 
@@ -4688,7 +4648,6 @@ async function clearGeneratedSets() {
 let selectedSingleBlueGroupIds = [];
 let singleBlueRowNumbersValue = "";
 let singleBlueLastResults = null;
-let singleBlueListOrderNumbers = {};
 const SINGLE_BLUE_STORAGE_KEY = "luckyGenerator_singleBlueState_v1";
 
 function saveSingleBlueState() {
@@ -4696,8 +4655,7 @@ function saveSingleBlueState() {
         localStorage.setItem(SINGLE_BLUE_STORAGE_KEY, JSON.stringify({
             selectedSingleBlueGroupIds: Array.from(selectedSingleBlueGroupIds).map(String),
             singleBlueRowNumbersValue: String(singleBlueRowNumbersValue || ""),
-            singleBlueLastResults: singleBlueLastResults || null,
-            singleBlueListOrderNumbers: singleBlueListOrderNumbers || {}
+            singleBlueLastResults: singleBlueLastResults || null
         }));
     } catch (_) {}
 }
@@ -4717,12 +4675,6 @@ function loadSingleBlueState() {
             singleBlueLastResults = parsed.singleBlueLastResults && typeof parsed.singleBlueLastResults === "object"
                 ? parsed.singleBlueLastResults
                 : null;
-            singleBlueListOrderNumbers =
-                parsed.singleBlueListOrderNumbers &&
-                typeof parsed.singleBlueListOrderNumbers === "object" &&
-                !Array.isArray(parsed.singleBlueListOrderNumbers)
-                    ? { ...parsed.singleBlueListOrderNumbers }
-                    : {};
         }
     } catch (_) {}
 }
@@ -4752,147 +4704,86 @@ function parseSingleBlueRowNumbers(rawText) {
     return rowNumbers;
 }
 
-function getOrderedSingleBlueGroups(data) {
-    const matches = Array.isArray(data?.matches) ? data.matches : [];
-    const groupedMap = new Map();
+function buildSingleBlueConsolidatedPrintElement(data) {
+    const box = document.createElement("div");
+    box.className = "single-blue-consolidated-card";
+    box.id = "single-blue-consolidated-output";
 
-    // Önce seçilen liste sırasına göre grupları oluştur
-    selectedSingleBlueGroupIds.forEach(id => {
-        const key = String(id);
-        if (!groupedMap.has(key)) {
-            groupedMap.set(key, {
-                groupId: key,
-                groupName: "",
-                items: []
-            });
-        }
-    });
+    const title = document.createElement("div");
+    title.className = "single-blue-consolidated-title";
+    title.textContent = "Liste Sıra Numaralarına Göre Tek Parça Yazdırım Özeti";
+    box.appendChild(title);
 
-    matches.forEach(item => {
-        const key = item.groupId !== undefined && item.groupId !== null
-            ? String(item.groupId)
-            : String(item.groupName || "");
-        if (!groupedMap.has(key)) {
-            groupedMap.set(key, {
-                groupId: key,
-                groupName: item.groupName || "",
-                items: []
-            });
-        }
-        const entry = groupedMap.get(key);
-        if (!entry.groupName) entry.groupName = item.groupName || "";
-        entry.items.push(item);
-    });
-
-    const ordered = [];
-    groupedMap.forEach((entry, key) => {
-        if (!entry.groupName && entry.items.length === 0) return;
-        const storedSeq = singleBlueListOrderNumbers && singleBlueListOrderNumbers[key];
-        const seqNum = Number.isSafeInteger(Number(storedSeq)) && Number(storedSeq) >= 1
-            ? Number(storedSeq)
-            : (ordered.length + 1);
-        ordered.push({
-            groupId: key,
-            groupName: entry.groupName || key,
-            seqNum,
-            items: entry.items
-        });
-    });
-
-    ordered.sort((a, b) => {
-        if (a.seqNum !== b.seqNum) return a.seqNum - b.seqNum;
-        return a.groupName.localeCompare(b.groupName, "tr");
-    });
-
-    return ordered;
-}
-
-function renderSingleBlueDetailsCard(data) {
-    const card = document.createElement("div");
-    card.className = "single-blue-details-card";
-    card.id = "single-blue-details-output";
-
-    const orderedGroups = getOrderedSingleBlueGroups(data);
-    const groupsWithMatches = orderedGroups.filter(g => g.items.length > 0);
-
-    const title = document.createElement("b");
-    title.textContent = "Liste Sıra Numarasına Göre Detay Bilgileri (Tek Parça)";
-    card.appendChild(title);
-
-    const desc = document.createElement("p");
-    desc.className = "fifth-gap-description";
-    desc.textContent =
-        "Her liste için yazılan sıra numarasına göre kolon, kırmızı numara, gri sıra numarası ve balon bilgileri aşağıda tek parça olarak listelenir.";
-    card.appendChild(desc);
-
-    if (groupsWithMatches.length === 0) {
+    if (!data || !Array.isArray(data.matches) || data.matches.length === 0) {
         const empty = document.createElement("div");
         empty.className = "four-gap-empty";
-        empty.textContent = "Gösterilecek tek mavi balon detayı bulunamadı.";
-        card.appendChild(empty);
-        return card;
+        empty.textContent = "Yazdırılacak liste sıra özeti bulunamadı.";
+        box.appendChild(empty);
+        return box;
     }
 
-    groupsWithMatches.forEach(groupEntry => {
-        const block = document.createElement("div");
-        block.className = "single-blue-list-block";
+    const byList = new Map();
+    const listSequenceCounters = new Map();
 
-        const heading = document.createElement("div");
-        heading.className = "single-blue-list-heading";
-        heading.textContent =
-            `${groupEntry.seqNum}. Sıra — ${groupEntry.groupName} (${groupEntry.items.length} kolon)`;
-        block.appendChild(heading);
+    data.matches.forEach(item => {
+        const listKey = item.groupId !== undefined && item.groupId !== null
+            ? String(item.groupId)
+            : String(item.groupName || "");
+        const seqNo = (listSequenceCounters.get(listKey) || 0) + 1;
+        listSequenceCounters.set(listKey, seqNo);
 
-        groupEntry.items.forEach((item, idx) => {
-            const row = document.createElement("div");
-            row.className = "single-blue-item";
-
-            const meta = document.createElement("div");
-            meta.className = "single-blue-meta";
-            meta.innerHTML =
-                `<strong>${groupEntry.seqNum}-${idx + 1}.</strong> ` +
-                `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
-                `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
-                `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
-
-            const ballWrap = document.createElement("div");
-            ballWrap.className = "ball-item";
-
-            const orderEl = document.createElement("div");
-            orderEl.className = "ball-order";
-            orderEl.textContent = item.redNumber;
-
-            const indexEl = document.createElement("div");
-            indexEl.className = "ball-index";
-            indexEl.textContent = item.blueRowNumber;
-
-            const ballEl = document.createElement("div");
-            ballEl.className = "ball selected result-selected";
-            ballEl.textContent = item.ballNumber;
-
-            ballWrap.append(orderEl, indexEl, ballEl);
-            row.append(meta, ballWrap);
-            block.appendChild(row);
+        if (!byList.has(listKey)) {
+            byList.set(listKey, {
+                groupName: item.groupName || "",
+                entries: []
+            });
+        }
+        byList.get(listKey).entries.push({
+            seqNo,
+            columnNumber: item.columnNumber,
+            redNumber: item.redNumber,
+            blueRowNumber: item.blueRowNumber,
+            ballNumber: item.ballNumber
         });
-
-        card.appendChild(block);
     });
 
-    return card;
-}
+    const lines = [];
+    byList.forEach(groupInfo => {
+        const section = document.createElement("div");
+        section.className = "single-blue-consolidated-list";
 
-function refreshSingleBlueDetailsSection() {
-    const outputCard = getEl("single-blue-output");
-    if (!outputCard || !outputCard.parentNode || !singleBlueLastResults) return;
+        const header = document.createElement("div");
+        header.className = "single-blue-consolidated-list-header";
+        header.textContent = `${groupInfo.groupName} (${groupInfo.entries.length} adet)`;
+        section.appendChild(header);
 
-    const existingDetails = getEl("single-blue-details-output");
-    const newDetails = renderSingleBlueDetailsCard(singleBlueLastResults);
+        const chips = document.createElement("div");
+        chips.className = "single-blue-consolidated-chips";
+        const formattedEntries = groupInfo.entries.map(e =>
+            `${e.seqNo}. -> Kolon:${e.columnNumber} (Kırmızı:${e.redNumber}, GriSıra:${e.blueRowNumber}, Balon:${e.ballNumber})`
+        );
+        chips.textContent = formattedEntries.join(" | ");
+        section.appendChild(chips);
 
-    if (existingDetails) {
-        existingDetails.replaceWith(newDetails);
-    } else {
-        outputCard.after(newDetails);
-    }
+        box.appendChild(section);
+        lines.push(`${groupInfo.groupName}: ${formattedEntries.join(" | ")}`);
+    });
+
+    const pre = document.createElement("textarea");
+    pre.readOnly = true;
+    pre.style.width = "100%";
+    pre.style.minHeight = "70px";
+    pre.style.marginTop = "8px";
+    pre.style.boxSizing = "border-box";
+    pre.style.fontFamily = "monospace";
+    pre.style.fontSize = "12px";
+    pre.style.padding = "8px";
+    pre.style.border = "1px solid #ccc";
+    pre.style.borderRadius = "6px";
+    pre.value = lines.join("\n");
+    box.appendChild(pre);
+
+    return box;
 }
 
 function renderSingleBlueResultsElement(data) {
@@ -4928,119 +4819,6 @@ function renderSingleBlueResultsElement(data) {
         return wrap;
     }
 
-    // Kutudaki liste numarası yanındaki sıra numarasını düzenleme alanı
-    const orderBox = document.createElement("div");
-    orderBox.className = "single-blue-order-box";
-
-    const orderTitle = document.createElement("div");
-    orderTitle.className = "single-blue-order-title";
-    orderTitle.textContent = "Liste Sıra Numaraları (Her liste için sıra numarasını yazın veya ↑ / ↓ ile değiştirin):";
-    orderBox.appendChild(orderTitle);
-
-    const orderedGroups = getOrderedSingleBlueGroups(data);
-    const groupsWithMatches = orderedGroups.filter(g => g.items.length > 0);
-
-    // İlk kez sonuç geldiğinde varsayılan sıra numaralarını kaydet
-    groupsWithMatches.forEach((g, idx) => {
-        if (
-            !singleBlueListOrderNumbers[g.groupId] ||
-            !Number.isSafeInteger(Number(singleBlueListOrderNumbers[g.groupId])) ||
-            Number(singleBlueListOrderNumbers[g.groupId]) < 1
-        ) {
-            singleBlueListOrderNumbers[g.groupId] = idx + 1;
-        }
-    });
-
-    const renderOrderRows = () => {
-        orderBox.querySelectorAll(".single-blue-order-item").forEach(el => el.remove());
-
-        const currentOrdered = getOrderedSingleBlueGroups(data).filter(g => g.items.length > 0);
-
-        currentOrdered.forEach((g, idx) => {
-            const row = document.createElement("div");
-            row.className = "single-blue-order-item";
-
-            const nameSpan = document.createElement("span");
-            nameSpan.className = "single-blue-order-item-name";
-            nameSpan.textContent = `${g.groupName} (${g.items.length} kolon)`;
-
-            const seqInput = document.createElement("input");
-            seqInput.type = "number";
-            seqInput.min = "1";
-            seqInput.step = "1";
-            seqInput.value = String(g.seqNum);
-            seqInput.title = "Liste sıra numarası";
-            seqInput.style.width = "68px";
-            seqInput.style.margin = "0";
-            seqInput.style.padding = "4px 6px";
-            seqInput.style.textAlign = "center";
-            seqInput.style.fontWeight = "bold";
-            seqInput.style.color = "#1976d2";
-
-            const applySeqInput = () => {
-                const parsed = Number(seqInput.value);
-                if (!Number.isSafeInteger(parsed) || parsed < 1) {
-                    seqInput.value = String(g.seqNum);
-                    return;
-                }
-                singleBlueListOrderNumbers[g.groupId] = parsed;
-                saveSingleBlueState();
-                renderOrderRows();
-                refreshSingleBlueDetailsSection();
-            };
-
-            seqInput.addEventListener("change", applySeqInput);
-            seqInput.addEventListener("keydown", (ev) => {
-                if (ev.key === "Enter") {
-                    ev.preventDefault();
-                    applySeqInput();
-                }
-            });
-
-            const btns = document.createElement("div");
-            btns.className = "single-blue-order-btns";
-
-            const upBtn = document.createElement("button");
-            upBtn.type = "button";
-            upBtn.textContent = "↑";
-            upBtn.disabled = idx === 0;
-            upBtn.addEventListener("click", () => {
-                if (idx === 0) return;
-                const prev = currentOrdered[idx - 1];
-                const currSeq = g.seqNum;
-                const prevSeq = prev.seqNum;
-                singleBlueListOrderNumbers[g.groupId] = prevSeq === currSeq ? Math.max(1, prevSeq - 1) : prevSeq;
-                singleBlueListOrderNumbers[prev.groupId] = currSeq === prevSeq ? currSeq + 1 : currSeq;
-                saveSingleBlueState();
-                renderOrderRows();
-                refreshSingleBlueDetailsSection();
-            });
-
-            const downBtn = document.createElement("button");
-            downBtn.type = "button";
-            downBtn.textContent = "↓";
-            downBtn.disabled = idx === currentOrdered.length - 1;
-            downBtn.addEventListener("click", () => {
-                if (idx >= currentOrdered.length - 1) return;
-                const next = currentOrdered[idx + 1];
-                const currSeq = g.seqNum;
-                const nextSeq = next.seqNum;
-                singleBlueListOrderNumbers[g.groupId] = nextSeq === currSeq ? nextSeq + 1 : nextSeq;
-                singleBlueListOrderNumbers[next.groupId] = currSeq === nextSeq ? Math.max(1, currSeq - 1) : currSeq;
-                saveSingleBlueState();
-                renderOrderRows();
-                refreshSingleBlueDetailsSection();
-            });
-
-            btns.append(upBtn, downBtn);
-            row.append(nameSpan, seqInput, btns);
-            orderBox.appendChild(row);
-        });
-    };
-
-    renderOrderRows();
-    wrap.appendChild(orderBox);
-
     const listSequenceCounters = new Map();
 
     data.matches.forEach(item => {
@@ -5049,7 +4827,6 @@ function renderSingleBlueResultsElement(data) {
             : String(item.groupName || "");
         const seqNo = (listSequenceCounters.get(listKey) || 0) + 1;
         listSequenceCounters.set(listKey, seqNo);
-        const listSeq = singleBlueListOrderNumbers[listKey] || 1;
 
         const row = document.createElement("div");
         row.className = "single-blue-item";
@@ -5057,7 +4834,7 @@ function renderSingleBlueResultsElement(data) {
         const meta = document.createElement("div");
         meta.className = "single-blue-meta";
         meta.innerHTML =
-            `<strong>${listSeq}. Liste / ${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
+            `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
             `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
             `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
             `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
@@ -5081,6 +4858,8 @@ function renderSingleBlueResultsElement(data) {
         row.append(meta, ballWrap);
         wrap.appendChild(row);
     });
+
+    wrap.appendChild(buildSingleBlueConsolidatedPrintElement(data));
 
     return wrap;
 }
@@ -5239,15 +5018,6 @@ function createSingleBlueSectionCard(groups) {
                 rowNumbers,
                 matches
             };
-
-            const uniqueGroupIds = Array.from(new Set(matches.map(m => String(m.groupId))));
-            const nextOrderNumbers = {};
-            uniqueGroupIds.forEach((gid, idx) => {
-                const existing = Number(singleBlueListOrderNumbers[gid]);
-                nextOrderNumbers[gid] = Number.isSafeInteger(existing) && existing >= 1 ? existing : (idx + 1);
-            });
-            singleBlueListOrderNumbers = nextOrderNumbers;
-
             saveSingleBlueState();
 
             const oldOut = getEl("single-blue-output");
@@ -5257,15 +5027,6 @@ function createSingleBlueSectionCard(groups) {
             } else {
                 card.appendChild(newOut);
             }
-
-            const oldDetails = getEl("single-blue-details-output");
-            const newDetails = renderSingleBlueDetailsCard(singleBlueLastResults);
-            if (oldDetails) {
-                oldDetails.replaceWith(newDetails);
-            } else if (card.parentNode) {
-                card.after(newDetails);
-            }
-
             newOut.scrollIntoView({ behavior: "smooth", block: "start" });
         } catch (e) {
             ErrorHandler.report("Single Blue Finder Error", e);
@@ -5286,7 +5047,6 @@ function createSingleBlueSectionCard(groups) {
         selectedSingleBlueGroupIds = [];
         singleBlueRowNumbersValue = "";
         singleBlueLastResults = null;
-        singleBlueListOrderNumbers = {};
         try {
             localStorage.removeItem(SINGLE_BLUE_STORAGE_KEY);
         } catch (_) {}
@@ -5294,16 +5054,11 @@ function createSingleBlueSectionCard(groups) {
         rowInput.value = "";
         const oldOut = getEl("single-blue-output");
         if (oldOut) oldOut.remove();
-        const oldDetails = getEl("single-blue-details-output");
-        if (oldDetails) oldDetails.remove();
     });
     card.appendChild(btnClear);
 
     if (singleBlueLastResults) {
         card.appendChild(renderSingleBlueResultsElement(singleBlueLastResults));
-        setTimeout(() => {
-            refreshSingleBlueDetailsSection();
-        }, 0);
     }
 
     return card;
