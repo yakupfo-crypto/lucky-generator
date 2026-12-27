@@ -4701,14 +4701,22 @@ function renderSingleBlueResultsElement(data) {
         return wrap;
     }
 
+    const listSequenceCounters = new Map();
+
     data.matches.forEach(item => {
+        const listKey = item.groupId !== undefined && item.groupId !== null
+            ? String(item.groupId)
+            : String(item.groupName || "");
+        const seqNo = (listSequenceCounters.get(listKey) || 0) + 1;
+        listSequenceCounters.set(listKey, seqNo);
+
         const row = document.createElement("div");
         row.className = "single-blue-item";
 
         const meta = document.createElement("div");
         meta.className = "single-blue-meta";
         meta.innerHTML =
-            `<strong>${escapeHTML(item.groupName)}</strong><br>` +
+            `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
             `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
             `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
             `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
