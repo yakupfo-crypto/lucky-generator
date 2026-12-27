@@ -312,53 +312,6 @@
         color:#1976d2;
         margin:0;
     }
-    .single-blue-seq-filter-box{
-        margin:10px 0 12px;
-        padding:10px;
-        background:#fff;
-        border:1px solid #90caf9;
-        border-radius:8px;
-    }
-    .single-blue-seq-filter-box label{
-        display:block;
-        font-size:13px;
-        font-weight:bold;
-        color:#1976d2;
-        margin-bottom:6px;
-    }
-    .single-blue-seq-filter-row{
-        display:flex;
-        gap:8px;
-        align-items:center;
-    }
-    .single-blue-seq-filter-row input{
-        flex:1;
-        margin:0;
-        padding:8px;
-        border:1px solid #bbb;
-        border-radius:6px;
-        font-size:15px;
-    }
-    .single-blue-seq-filter-row button{
-        width:auto;
-        margin:0;
-        padding:8px 12px;
-        font-size:13px;
-        flex-shrink:0;
-    }
-    .single-blue-pinned-results{
-        margin-top:10px;
-        padding:10px;
-        background:#e8f5e9;
-        border:1px solid #66bb6a;
-        border-radius:8px;
-    }
-    .single-blue-pinned-title{
-        font-size:13px;
-        font-weight:bold;
-        color:#1b5e20;
-        margin-bottom:6px;
-    }
     #single-blue-row-numbers{
         width:100%;
         min-height:70px;
@@ -369,6 +322,41 @@
         font-size:15px;
         line-height:1.5;
         resize:vertical;
+    }
+    .single-blue-seq-filter-box{
+        margin-top:14px;
+        padding:12px;
+        background:#eef6ff;
+        border:1px solid #90caf9;
+        border-radius:8px;
+    }
+    .single-blue-seq-filter-title{
+        font-size:14px;
+        font-weight:bold;
+        color:#1976d2;
+        margin-bottom:6px;
+    }
+    .single-blue-seq-filter-group{
+        margin-top:8px;
+        padding:8px 10px;
+        background:#fff;
+        border:1px solid #dce9f9;
+        border-radius:6px;
+    }
+    .single-blue-seq-filter-group label{
+        display:block;
+        font-size:13px;
+        font-weight:bold;
+        color:#333;
+        margin-bottom:4px;
+    }
+    .single-blue-seq-filter-group input{
+        margin:0;
+    }
+    .single-blue-seq-results{
+        margin-top:12px;
+        padding-top:10px;
+        border-top:1px dashed #90caf9;
     }
 </style>
 </head>
@@ -1216,7 +1204,7 @@ async function saveDraft(id,data) {
             };
 
             tx.onabort = () => {
-                fail(new Error("Draft yazma işlemi iptal edildi."));
+                fail(tx.error || new Error("Draft yazma işlemi iptal edildi."));
             };
         });
 
@@ -1269,7 +1257,7 @@ async function deleteDraft(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("Draft silme işlemi iptal edildi."));
+                fail(tx.error || new Error("Draft silme işlemi iptal edildi."));
             };
         });
 
@@ -1408,7 +1396,7 @@ async function getGroupById(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB transaction iptal edildi."));
+                fail(tx.error || new Error("DB transaction iptal edildi."));
             };
         });
 
@@ -1673,7 +1661,7 @@ async function deleteFromDB(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("Silme işlemi iptal edildi."));
+                fail(tx.error || new Error("Silme işlemi iptal edildi."));
             };
         });
 
@@ -4658,8 +4646,8 @@ async function clearGeneratedSets() {
 // --- Tek Mavi Balon Bulucu (Seçilen Listeler & Gri Sıra Numaraları) ---
 let selectedSingleBlueGroupIds = [];
 let singleBlueRowNumbersValue = "";
-let singleBlueFilterSeqValue = "";
 let singleBlueLastResults = null;
+let singleBlueSeqInputs = {};
 const SINGLE_BLUE_STORAGE_KEY = "luckyGenerator_singleBlueState_v1";
 
 function saveSingleBlueState() {
@@ -4667,8 +4655,8 @@ function saveSingleBlueState() {
         localStorage.setItem(SINGLE_BLUE_STORAGE_KEY, JSON.stringify({
             selectedSingleBlueGroupIds: Array.from(selectedSingleBlueGroupIds).map(String),
             singleBlueRowNumbersValue: String(singleBlueRowNumbersValue || ""),
-            singleBlueFilterSeqValue: String(singleBlueFilterSeqValue || ""),
-            singleBlueLastResults: singleBlueLastResults || null
+            singleBlueLastResults: singleBlueLastResults || null,
+            singleBlueSeqInputs: singleBlueSeqInputs || {}
         }));
     } catch (_) {}
 }
@@ -4685,12 +4673,12 @@ function loadSingleBlueState() {
             singleBlueRowNumbersValue = parsed.singleBlueRowNumbersValue !== undefined
                 ? String(parsed.singleBlueRowNumbersValue)
                 : "";
-            singleBlueFilterSeqValue = parsed.singleBlueFilterSeqValue !== undefined
-                ? String(parsed.singleBlueFilterSeqValue)
-                : "";
             singleBlueLastResults = parsed.singleBlueLastResults && typeof parsed.singleBlueLastResults === "object"
                 ? parsed.singleBlueLastResults
                 : null;
+            singleBlueSeqInputs = parsed.singleBlueSeqInputs && typeof parsed.singleBlueSeqInputs === "object"
+                ? parsed.singleBlueSeqInputs
+                : {};
         }
     } catch (_) {}
 }
@@ -4718,38 +4706,6 @@ function parseSingleBlueRowNumbers(rawText) {
         }
     }
     return rowNumbers;
-}
-
-function createSingleBlueItemRow(item, seqNo) {
-    const row = document.createElement("div");
-    row.className = "single-blue-item";
-
-    const meta = document.createElement("div");
-    meta.className = "single-blue-meta";
-    meta.innerHTML =
-        `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
-        `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
-        `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
-        `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
-
-    const ballWrap = document.createElement("div");
-    ballWrap.className = "ball-item";
-
-    const orderEl = document.createElement("div");
-    orderEl.className = "ball-order";
-    orderEl.textContent = item.redNumber;
-
-    const indexEl = document.createElement("div");
-    indexEl.className = "ball-index";
-    indexEl.textContent = item.blueRowNumber;
-
-    const ballEl = document.createElement("div");
-    ballEl.className = "ball selected result-selected";
-    ballEl.textContent = item.ballNumber;
-
-    ballWrap.append(orderEl, indexEl, ballEl);
-    row.append(meta, ballWrap);
-    return row;
 }
 
 function renderSingleBlueResultsElement(data) {
@@ -4786,102 +4742,181 @@ function renderSingleBlueResultsElement(data) {
     }
 
     const listSequenceCounters = new Map();
-    const indexedMatches = data.matches.map(item => {
+    const listGroupsMap = new Map();
+
+    data.matches.forEach(item => {
         const listKey = item.groupId !== undefined && item.groupId !== null
             ? String(item.groupId)
             : String(item.groupName || "");
         const seqNo = (listSequenceCounters.get(listKey) || 0) + 1;
         listSequenceCounters.set(listKey, seqNo);
-        return { item, seqNo };
+
+        if (!listGroupsMap.has(listKey)) {
+            listGroupsMap.set(listKey, {
+                listKey,
+                groupName: item.groupName,
+                items: []
+            });
+        }
+        listGroupsMap.get(listKey).items.push({ ...item, seqNo });
+
+        const row = document.createElement("div");
+        row.className = "single-blue-item";
+
+        const meta = document.createElement("div");
+        meta.className = "single-blue-meta";
+        meta.innerHTML =
+            `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
+            `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
+            `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
+            `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
+
+        const ballWrap = document.createElement("div");
+        ballWrap.className = "ball-item";
+
+        const orderEl = document.createElement("div");
+        orderEl.className = "ball-order";
+        orderEl.textContent = item.redNumber;
+
+        const indexEl = document.createElement("div");
+        indexEl.className = "ball-index";
+        indexEl.textContent = item.blueRowNumber;
+
+        const ballEl = document.createElement("div");
+        ballEl.className = "ball selected result-selected";
+        ballEl.textContent = item.ballNumber;
+
+        ballWrap.append(orderEl, indexEl, ballEl);
+        row.append(meta, ballWrap);
+        wrap.appendChild(row);
     });
 
-    // Liste numarası yanındaki sıra numarasına göre en üstte tek parça gösterim kutusu
+    // --- Her Liste İçin Sıra Numarasına Göre Bilgileri Ayrı Bölümde Göster ---
     const filterBox = document.createElement("div");
     filterBox.className = "single-blue-seq-filter-box";
 
-    const filterLabel = document.createElement("label");
-    filterLabel.setAttribute("for", "single-blue-seq-filter-input");
-    filterLabel.textContent = "Sıra numarasına göre her listenin bilgisini en üstte tek parça göster:";
-    filterBox.appendChild(filterLabel);
+    const filterTitle = document.createElement("div");
+    filterTitle.className = "single-blue-seq-filter-title";
+    filterTitle.textContent = "Liste Numarası Yanındaki Sıra Numarasına Göre Bilgileri Getir";
+    filterBox.appendChild(filterTitle);
 
-    const filterRow = document.createElement("div");
-    filterRow.className = "single-blue-seq-filter-row";
+    const filterDesc = document.createElement("div");
+    filterDesc.style.fontSize = "12px";
+    filterDesc.style.color = "#555";
+    filterDesc.style.marginBottom = "8px";
+    filterDesc.textContent = "Her liste için görmek istediğiniz sıra numaralarını (örnek: 1, 3, 5) yazın:";
+    filterBox.appendChild(filterDesc);
 
-    const filterInput = document.createElement("input");
-    filterInput.type = "number";
-    filterInput.id = "single-blue-seq-filter-input";
-    filterInput.min = "1";
-    filterInput.step = "1";
-    filterInput.placeholder = "Örn: 1";
-    filterInput.value = singleBlueFilterSeqValue || "";
+    const seqResultsDiv = document.createElement("div");
+    seqResultsDiv.className = "single-blue-seq-results";
 
-    const clearFilterBtn = document.createElement("button");
-    clearFilterBtn.type = "button";
-    clearFilterBtn.className = "secondary-btn";
-    clearFilterBtn.textContent = "Temizle";
+    function renderSelectedSeqResults() {
+        seqResultsDiv.innerHTML = "";
+        let anyShown = false;
 
-    filterRow.append(filterInput, clearFilterBtn);
-    filterBox.appendChild(filterRow);
+        listGroupsMap.forEach((grp) => {
+            const rawVal = String(singleBlueSeqInputs[grp.listKey] || "").trim();
+            if (!rawVal) return;
 
-    const pinnedBox = document.createElement("div");
-    pinnedBox.className = "single-blue-pinned-results";
-    pinnedBox.id = "single-blue-pinned-results";
+            const wantedSeqs = [];
+            const seenSeq = new Set();
+            rawVal.split(/[\s,;]+/).forEach(tok => {
+                if (/^\d+$/.test(tok)) {
+                    const n = Number(tok);
+                    if (n >= 1 && !seenSeq.has(n)) {
+                        seenSeq.add(n);
+                        wantedSeqs.push(n);
+                    }
+                }
+            });
 
-    function updatePinnedResults() {
-        const raw = String(filterInput.value || "").trim();
-        singleBlueFilterSeqValue = raw;
-        saveSingleBlueState();
+            if (wantedSeqs.length === 0) return;
 
-        pinnedBox.innerHTML = "";
-        if (!raw) {
-            pinnedBox.style.display = "none";
-            return;
-        }
+            anyShown = true;
+            const grpSection = document.createElement("div");
+            grpSection.style.marginTop = "10px";
 
-        const targetSeq = parseInt(raw, 10);
-        if (!Number.isInteger(targetSeq) || targetSeq < 1) {
-            pinnedBox.style.display = "none";
-            return;
-        }
+            const grpHeader = document.createElement("div");
+            grpHeader.style.fontWeight = "bold";
+            grpHeader.style.color = "#1976d2";
+            grpHeader.style.marginBottom = "4px";
+            grpHeader.textContent = `${grp.groupName} — Seçilen Sıra No: ${wantedSeqs.join(", ")}`;
+            grpSection.appendChild(grpHeader);
 
-        const matchedBySeq = indexedMatches.filter(entry => entry.seqNo === targetSeq);
-        pinnedBox.style.display = "block";
+            const bySeq = new Map(grp.items.map(it => [it.seqNo, it]));
+            wantedSeqs.forEach(sNo => {
+                const found = bySeq.get(sNo);
+                if (!found) {
+                    const notFound = document.createElement("div");
+                    notFound.style.fontSize = "13px";
+                    notFound.style.color = "#d32f2f";
+                    notFound.style.padding = "4px 0";
+                    notFound.textContent = `${sNo}. sıra numarası bu listede bulunamadı.`;
+                    grpSection.appendChild(notFound);
+                    return;
+                }
 
-        const pinnedTitle = document.createElement("div");
-        pinnedTitle.className = "single-blue-pinned-title";
-        pinnedTitle.textContent =
-            `${targetSeq}. Sıra Numaralı Kayıtlar — Her Liste İçin Tek Parça (Toplam: ${matchedBySeq.length} liste)`;
-        pinnedBox.appendChild(pinnedTitle);
+                const itemRow = document.createElement("div");
+                itemRow.className = "single-blue-item";
 
-        if (matchedBySeq.length === 0) {
-            const noneEl = document.createElement("div");
-            noneEl.style.fontSize = "13px";
-            noneEl.style.color = "#555";
-            noneEl.textContent = `${targetSeq}. sıra numarasına sahip kayıt bulunamadı.`;
-            pinnedBox.appendChild(noneEl);
-            return;
-        }
+                const meta = document.createElement("div");
+                meta.className = "single-blue-meta";
+                meta.innerHTML =
+                    `<strong>${found.seqNo}.</strong> <strong>${escapeHTML(found.groupName)}</strong><br>` +
+                    `Kolon: <strong>${found.columnNumber}. Kolon</strong> ` +
+                    `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${found.redNumber}</span>) | ` +
+                    `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${found.blueRowNumber}</strong>`;
 
-        matchedBySeq.forEach(entry => {
-            pinnedBox.appendChild(createSingleBlueItemRow(entry.item, entry.seqNo));
+                const ballWrap = document.createElement("div");
+                ballWrap.className = "ball-item";
+
+                const orderEl = document.createElement("div");
+                orderEl.className = "ball-order";
+                orderEl.textContent = found.redNumber;
+
+                const indexEl = document.createElement("div");
+                indexEl.className = "ball-index";
+                indexEl.textContent = found.blueRowNumber;
+
+                const ballEl = document.createElement("div");
+                ballEl.className = "ball selected result-selected";
+                ballEl.textContent = found.ballNumber;
+
+                ballWrap.append(orderEl, indexEl, ballEl);
+                itemRow.append(meta, ballWrap);
+                grpSection.appendChild(itemRow);
+            });
+
+            seqResultsDiv.appendChild(grpSection);
         });
+
+        seqResultsDiv.style.display = anyShown ? "block" : "none";
     }
 
-    filterInput.addEventListener("input", updatePinnedResults);
-    filterInput.addEventListener("change", updatePinnedResults);
-    clearFilterBtn.addEventListener("click", () => {
-        filterInput.value = "";
-        updatePinnedResults();
+    listGroupsMap.forEach((grp) => {
+        const grpBox = document.createElement("div");
+        grpBox.className = "single-blue-seq-filter-group";
+
+        const lbl = document.createElement("label");
+        lbl.textContent = `${grp.groupName} (1 - ${grp.items.length} arası sıra no):`;
+
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.placeholder = "Örnek: 1, 2, 4";
+        inp.value = singleBlueSeqInputs[grp.listKey] || "";
+        inp.addEventListener("input", () => {
+            singleBlueSeqInputs[grp.listKey] = inp.value;
+            saveSingleBlueState();
+            renderSelectedSeqResults();
+        });
+
+        grpBox.append(lbl, inp);
+        filterBox.appendChild(grpBox);
     });
 
-    filterBox.appendChild(pinnedBox);
+    filterBox.appendChild(seqResultsDiv);
+    renderSelectedSeqResults();
     wrap.appendChild(filterBox);
-
-    updatePinnedResults();
-
-    indexedMatches.forEach(entry => {
-        wrap.appendChild(createSingleBlueItemRow(entry.item, entry.seqNo));
-    });
 
     return wrap;
 }
@@ -5068,8 +5103,8 @@ function createSingleBlueSectionCard(groups) {
     btnClear.addEventListener("click", () => {
         selectedSingleBlueGroupIds = [];
         singleBlueRowNumbersValue = "";
-        singleBlueFilterSeqValue = "";
         singleBlueLastResults = null;
+        singleBlueSeqInputs = {};
         try {
             localStorage.removeItem(SINGLE_BLUE_STORAGE_KEY);
         } catch (_) {}
