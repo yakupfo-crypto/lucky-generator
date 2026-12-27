@@ -260,6 +260,69 @@
         background:#ccc;
         cursor:not-allowed;
     }
+
+    .single-blue-card{
+        background:white;
+        padding:15px;
+        border-radius:10px;
+        margin-bottom:15px;
+        box-shadow:0 2px 6px rgba(0,0,0,0.1);
+        border:1px solid #bbdefb;
+    }
+    .single-blue-select-row{
+        display:flex;
+        align-items:center;
+        gap:10px;
+        padding:10px 5px;
+        border-bottom:1px solid #eee;
+    }
+    .single-blue-select-row input[type="checkbox"]{
+        width:22px;
+        height:22px;
+        margin:0;
+        flex-shrink:0;
+    }
+    .single-blue-results{
+        margin-top:15px;
+        padding:12px;
+        background:#f7fbff;
+        border:1px solid #90caf9;
+        border-radius:8px;
+    }
+    .single-blue-item{
+        display:flex;
+        flex-wrap:wrap;
+        align-items:center;
+        gap:10px;
+        padding:8px 10px;
+        background:#fff;
+        border:1px solid #e0e0e0;
+        border-radius:6px;
+        margin-top:8px;
+        font-size:14px;
+    }
+    .single-blue-meta{
+        flex:1;
+        min-width:160px;
+        line-height:1.5;
+        color:#333;
+    }
+    .single-blue-meta strong{
+        display:inline;
+        color:#1976d2;
+        margin:0;
+    }
+    #single-blue-row-numbers{
+        width:100%;
+        min-height:70px;
+        box-sizing:border-box;
+        padding:10px;
+        border:1px solid #bbb;
+        border-radius:6px;
+        font-size:15px;
+        line-height:1.5;
+        resize:vertical;
+    }
 </style>
 </head>
 <body>
@@ -2561,6 +2624,8 @@ async function renderMySetsList(reqId) {
         );
     }
 
+    container.appendChild(createSingleBlueSectionCard(groups));
+
     view.appendChild(container);
 
     getEl("btn-export-backup").addEventListener(
@@ -4541,6 +4606,334 @@ async function clearGeneratedSets() {
     } finally {
         isProcessing = false;
     }
+}
+
+// --- Tek Mavi Balon Bulucu (Seçilen Listeler & Gri Sıra Numaraları) ---
+let selectedSingleBlueGroupIds = [];
+let singleBlueRowNumbersValue = "";
+let singleBlueLastResults = null;
+const SINGLE_BLUE_STORAGE_KEY = "luckyGenerator_singleBlueState_v1";
+
+function saveSingleBlueState() {
+    try {
+        localStorage.setItem(SINGLE_BLUE_STORAGE_KEY, JSON.stringify({
+            selectedSingleBlueGroupIds: Array.from(selectedSingleBlueGroupIds).map(String),
+            singleBlueRowNumbersValue: String(singleBlueRowNumbersValue || ""),
+            singleBlueLastResults: singleBlueLastResults || null
+        }));
+    } catch (_) {}
+}
+
+function loadSingleBlueState() {
+    try {
+        const raw = localStorage.getItem(SINGLE_BLUE_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+            selectedSingleBlueGroupIds = Array.isArray(parsed.selectedSingleBlueGroupIds)
+                ? [...new Set(parsed.selectedSingleBlueGroupIds.map(String))]
+                : [];
+            singleBlueRowNumbersValue = parsed.singleBlueRowNumbersValue !== undefined
+                ? String(parsed.singleBlueRowNumbersValue)
+                : "";
+            singleBlueLastResults = parsed.singleBlueLastResults && typeof parsed.singleBlueLastResults === "object"
+                ? parsed.singleBlueLastResults
+                : null;
+        }
+    } catch (_) {}
+}
+
+function parseSingleBlueRowNumbers(rawText) {
+    const tokens = String(rawText || "")
+        .split(/[\s,;]+/)
+        .map(t => t.trim())
+        .filter(Boolean);
+
+    const rowNumbers = [];
+    const seen = new Set();
+
+    for (const token of tokens) {
+        if (!/^\d+$/.test(token)) {
+            throw new Error(`Geçersiz gri sıra numarası: "${token}". Yalnızca pozitif tam sayı girin.`);
+        }
+        const num = Number(token);
+        if (!Number.isSafeInteger(num) || num < 1 || num > 100) {
+            throw new Error("Gri sıra numaraları 1 ile 100 arasında olmalıdır.");
+        }
+        if (!seen.has(num)) {
+            seen.add(num);
+            rowNumbers.push(num);
+        }
+    }
+    return rowNumbers;
+}
+
+function renderSingleBlueResultsElement(data) {
+    const wrap = document.createElement("div");
+    wrap.className = "single-blue-results";
+    wrap.id = "single-blue-output";
+
+    if (!data || !Array.isArray(data.matches)) {
+        return wrap;
+    }
+
+    const header = document.createElement("div");
+    header.style.fontWeight = "bold";
+    header.style.color = "#1976d2";
+    header.style.marginBottom = "6px";
+    header.textContent =
+        `Sonuçlar — Sadece 1 Adet Mavi Balon Bulunan Kolonlar (Toplam: ${data.matches.length} adet)`;
+    wrap.appendChild(header);
+
+    const info = document.createElement("div");
+    info.style.fontSize = "13px";
+    info.style.color = "#555";
+    info.style.marginBottom = "8px";
+    info.textContent =
+        `Taranan gri sıra numaraları: ${data.rowNumbers.join(", ")}`;
+    wrap.appendChild(info);
+
+    if (data.matches.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "four-gap-empty";
+        empty.textContent = "Seçilen listelerde ve gri sıra numaralarında sadece 1 adet mavi balon bulunan kolon bulunamadı.";
+        wrap.appendChild(empty);
+        return wrap;
+    }
+
+    data.matches.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "single-blue-item";
+
+        const meta = document.createElement("div");
+        meta.className = "single-blue-meta";
+        meta.innerHTML =
+            `<strong>${escapeHTML(item.groupName)}</strong><br>` +
+            `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
+            `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
+            `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
+
+        const ballWrap = document.createElement("div");
+        ballWrap.className = "ball-item";
+
+        const orderEl = document.createElement("div");
+        orderEl.className = "ball-order";
+        orderEl.textContent = item.redNumber;
+
+        const indexEl = document.createElement("div");
+        indexEl.className = "ball-index";
+        indexEl.textContent = item.blueRowNumber;
+
+        const ballEl = document.createElement("div");
+        ballEl.className = "ball selected result-selected";
+        ballEl.textContent = item.ballNumber;
+
+        ballWrap.append(orderEl, indexEl, ballEl);
+        row.append(meta, ballWrap);
+        wrap.appendChild(row);
+    });
+
+    return wrap;
+}
+
+function createSingleBlueSectionCard(groups) {
+    loadSingleBlueState();
+
+    const existingIds = new Set(groups.map(g => String(g.id)));
+    selectedSingleBlueGroupIds = selectedSingleBlueGroupIds.filter(id => existingIds.has(id));
+
+    const card = document.createElement("div");
+    card.className = "single-blue-card";
+
+    const title = document.createElement("b");
+    title.textContent = "Tek Mavi Balon Bulucu (Seçilen Listeler & Gri Sıra No)";
+    card.appendChild(title);
+
+    const desc = document.createElement("p");
+    desc.className = "fifth-gap-description";
+    desc.textContent =
+        "İstediğin listeleri ve gri sıra numaralarını seç. Seçilen gri sıra numaralarındaki balonlar arasında sadece 1 adet mavi balon bulunan kolon numaraları ve o mavi balonun gri sıra numarası aşağıda tek bir bölümde listelenir.";
+    card.appendChild(desc);
+
+    if (groups.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "four-gap-empty";
+        empty.textContent = "Seçilebilecek kayıtlı liste bulunamadı.";
+        card.appendChild(empty);
+        return card;
+    }
+
+    const listBox = document.createElement("div");
+    groups.forEach(group => {
+        const row = document.createElement("label");
+        row.className = "single-blue-select-row";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = String(group.id);
+        cb.checked = selectedSingleBlueGroupIds.includes(String(group.id));
+
+        cb.addEventListener("change", () => {
+            const id = String(group.id);
+            if (cb.checked) {
+                if (!selectedSingleBlueGroupIds.includes(id)) {
+                    selectedSingleBlueGroupIds.push(id);
+                }
+            } else {
+                selectedSingleBlueGroupIds = selectedSingleBlueGroupIds.filter(x => x !== id);
+            }
+            saveSingleBlueState();
+        });
+
+        const info = document.createElement("span");
+        info.className = "four-gap-select-info";
+        const name = document.createElement("strong");
+        name.textContent = group.name;
+        const details = document.createElement("small");
+        details.textContent = `${group.sets.length} kolon · Mavi sonuç sayısı: ${group.results.main.length}`;
+        info.append(name, details);
+
+        row.append(cb, info);
+        listBox.appendChild(row);
+    });
+    card.appendChild(listBox);
+
+    const rowLabel = document.createElement("label");
+    rowLabel.textContent = "İncelenecek gri sıra numaraları (virgül veya boşluk ile ayır):";
+    rowLabel.style.display = "block";
+    rowLabel.style.fontWeight = "bold";
+    rowLabel.style.marginTop = "14px";
+    rowLabel.style.marginBottom = "6px";
+    card.appendChild(rowLabel);
+
+    const rowInput = document.createElement("textarea");
+    rowInput.id = "single-blue-row-numbers";
+    rowInput.placeholder = "Örnek: 1, 2, 3, 4, 5";
+    rowInput.value = singleBlueRowNumbersValue || "";
+    rowInput.addEventListener("input", () => {
+        singleBlueRowNumbersValue = rowInput.value;
+        saveSingleBlueState();
+    });
+    card.appendChild(rowInput);
+
+    const btnRun = document.createElement("button");
+    btnRun.type = "button";
+    btnRun.textContent = "Tek Mavi Balon Olan Kolonları Bul";
+    btnRun.addEventListener("click", async () => {
+        if (selectedSingleBlueGroupIds.length === 0) {
+            alert("Lütfen en az bir liste seçin.");
+            return;
+        }
+
+        let rowNumbers;
+        try {
+            rowNumbers = parseSingleBlueRowNumbers(rowInput.value);
+        } catch (err) {
+            alert(err.message);
+            rowInput.focus();
+            return;
+        }
+
+        if (rowNumbers.length === 0) {
+            alert("Lütfen en az bir gri sıra numarası girin.");
+            rowInput.focus();
+            return;
+        }
+
+        try {
+            setLoading(true);
+            const allGroups = await getAllGroups();
+            const groupsById = new Map(allGroups.map(g => [String(g.id), g]));
+            const matches = [];
+
+            selectedSingleBlueGroupIds.forEach(id => {
+                const group = groupsById.get(String(id));
+                if (!group || !Array.isArray(group.sets)) return;
+
+                const resultMainSet = new Set(
+                    (group.results && Array.isArray(group.results.main) ? group.results.main : [])
+                        .map(Number)
+                );
+
+                group.sets.forEach((set, idx) => {
+                    if (!set || !Array.isArray(set.numbers)) return;
+
+                    let blueCount = 0;
+                    let blueRowNumber = null;
+                    let blueBallNumber = null;
+
+                    for (const rNum of rowNumbers) {
+                        if (set.numbers.length < rNum) continue;
+                        const ballVal = Number(set.numbers[rNum - 1]);
+                        if (Number.isFinite(ballVal) && resultMainSet.has(ballVal)) {
+                            blueCount++;
+                            blueRowNumber = rNum;
+                            blueBallNumber = ballVal;
+                        }
+                    }
+
+                    if (blueCount === 1) {
+                        matches.push({
+                            groupId: String(group.id),
+                            groupName: group.name,
+                            columnNumber: idx + 1,
+                            redNumber: idx + 100,
+                            blueRowNumber: blueRowNumber,
+                            ballNumber: blueBallNumber
+                        });
+                    }
+                });
+            });
+
+            singleBlueRowNumbersValue = rowInput.value;
+            singleBlueLastResults = {
+                rowNumbers,
+                matches
+            };
+            saveSingleBlueState();
+
+            const oldOut = getEl("single-blue-output");
+            const newOut = renderSingleBlueResultsElement(singleBlueLastResults);
+            if (oldOut) {
+                oldOut.replaceWith(newOut);
+            } else {
+                card.appendChild(newOut);
+            }
+            newOut.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (e) {
+            ErrorHandler.report("Single Blue Finder Error", e);
+            alert(e?.message || "Arama sırasında hata oluştu.");
+        } finally {
+            setLoading(false);
+        }
+    });
+    card.appendChild(btnRun);
+
+    const btnClear = document.createElement("button");
+    btnClear.type = "button";
+    btnClear.className = "delete-all-btn";
+    btnClear.style.marginTop = "8px";
+    btnClear.style.marginBottom = "0";
+    btnClear.textContent = "Tek Mavi Balon Bölümünü Temizle";
+    btnClear.addEventListener("click", () => {
+        selectedSingleBlueGroupIds = [];
+        singleBlueRowNumbersValue = "";
+        singleBlueLastResults = null;
+        try {
+            localStorage.removeItem(SINGLE_BLUE_STORAGE_KEY);
+        } catch (_) {}
+        card.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        rowInput.value = "";
+        const oldOut = getEl("single-blue-output");
+        if (oldOut) oldOut.remove();
+    });
+    card.appendChild(btnClear);
+
+    if (singleBlueLastResults) {
+        card.appendChild(renderSingleBlueResultsElement(singleBlueLastResults));
+    }
+
+    return card;
 }
 </script>
 </body>
