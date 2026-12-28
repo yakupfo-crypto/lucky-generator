@@ -323,37 +323,6 @@
         line-height:1.5;
         resize:vertical;
     }
-    .single-blue-seq-card{
-        margin-top:12px;
-        padding:12px;
-        background:#fff;
-        border:1px solid #90caf9;
-        border-radius:8px;
-    }
-    .single-blue-seq-row{
-        display:flex;
-        flex-wrap:wrap;
-        align-items:center;
-        gap:8px;
-        margin-top:8px;
-    }
-    .single-blue-seq-row label{
-        font-size:13px;
-        font-weight:bold;
-        color:#1976d2;
-        min-width:140px;
-    }
-    .single-blue-seq-input{
-        flex:1;
-        min-width:140px;
-        width:auto!important;
-        margin:0!important;
-        padding:7px 9px!important;
-        border:1px solid #bbb;
-        border-radius:6px;
-        font-size:14px;
-        box-sizing:border-box;
-    }
 </style>
 </head>
 <body>
@@ -4642,8 +4611,8 @@ async function clearGeneratedSets() {
 // --- Tek Mavi Balon Bulucu (Seçilen Listeler & Gri Sıra Numaraları) ---
 let selectedSingleBlueGroupIds = [];
 let singleBlueRowNumbersValue = "";
+let singleBlueTargetSeqValue = "";
 let singleBlueLastResults = null;
-let singleBlueSeqInputsValue = {};
 const SINGLE_BLUE_STORAGE_KEY = "luckyGenerator_singleBlueState_v1";
 
 function saveSingleBlueState() {
@@ -4651,10 +4620,8 @@ function saveSingleBlueState() {
         localStorage.setItem(SINGLE_BLUE_STORAGE_KEY, JSON.stringify({
             selectedSingleBlueGroupIds: Array.from(selectedSingleBlueGroupIds).map(String),
             singleBlueRowNumbersValue: String(singleBlueRowNumbersValue || ""),
-            singleBlueLastResults: singleBlueLastResults || null,
-            singleBlueSeqInputsValue: singleBlueSeqInputsValue && typeof singleBlueSeqInputsValue === "object"
-                ? singleBlueSeqInputsValue
-                : {}
+            singleBlueTargetSeqValue: String(singleBlueTargetSeqValue || ""),
+            singleBlueLastResults: singleBlueLastResults || null
         }));
     } catch (_) {}
 }
@@ -4671,12 +4638,12 @@ function loadSingleBlueState() {
             singleBlueRowNumbersValue = parsed.singleBlueRowNumbersValue !== undefined
                 ? String(parsed.singleBlueRowNumbersValue)
                 : "";
+            singleBlueTargetSeqValue = parsed.singleBlueTargetSeqValue !== undefined
+                ? String(parsed.singleBlueTargetSeqValue)
+                : "";
             singleBlueLastResults = parsed.singleBlueLastResults && typeof parsed.singleBlueLastResults === "object"
                 ? parsed.singleBlueLastResults
                 : null;
-            singleBlueSeqInputsValue = parsed.singleBlueSeqInputsValue && typeof parsed.singleBlueSeqInputsValue === "object"
-                ? parsed.singleBlueSeqInputsValue
-                : {};
         }
     } catch (_) {}
 }
@@ -4704,262 +4671,6 @@ function parseSingleBlueRowNumbers(rawText) {
         }
     }
     return rowNumbers;
-}
-
-function parseSequenceNumbersInput(rawText) {
-    const tokens = String(rawText || "")
-        .split(/[,;\s]+/)
-        .map(t => t.trim())
-        .filter(Boolean);
-    const nums = [];
-    const seen = new Set();
-    for (const token of tokens) {
-        if (!/^\d+$/.test(token)) {
-            throw new Error(`Geçersiz sıra numarası: "${token}". Yalnızca pozitif tam sayı girin.`);
-        }
-        const n = Number(token);
-        if (!Number.isSafeInteger(n) || n < 1) {
-            throw new Error(`Geçersiz sıra numarası: "${token}".`);
-        }
-        if (!seen.has(n)) {
-            seen.add(n);
-            nums.push(n);
-        }
-    }
-    return nums;
-}
-
-function buildSingleBluePrintDocumentHtml(payload) {
-    const safeJson = JSON.stringify(payload).replace(/<\/script>/gi, "<\\/script>");
-    return `<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tek Mavi Balon — Liste Sıra Numarasına Göre Yazdır</title>
-<style>
-    body{ margin:0; font-family:Arial, sans-serif; background:#f2f6fb; color:#222; }
-    .print-toolbar{ position:sticky; top:0; background:#1976d2; color:#fff; padding:12px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; z-index:100; box-shadow:0 2px 6px rgba(0,0,0,0.2); }
-    .print-toolbar button{ background:#fff; color:#1976d2; border:none; border-radius:6px; padding:8px 14px; font-weight:bold; cursor:pointer; }
-    .page-sheet{ max-width:960px; margin:20px auto; background:#fff; padding:24px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.1); }
-    .page-header{ border-bottom:2px solid #1976d2; padding-bottom:10px; margin-bottom:16px; }
-    .page-header h2{ margin:0 0 6px 0; color:#1976d2; font-size:20px; }
-    .page-meta{ font-size:13px; color:#555; }
-    .item-card{ border:1px solid #d0e2f5; background:#f9fcff; border-radius:8px; padding:12px 14px; margin-bottom:12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
-    .item-info{ flex:1; min-width:220px; line-height:1.55; font-size:14px; }
-    .balls-preview{ display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
-    .ball-item{ display:flex; flex-direction:column; align-items:center; }
-    .ball-order{ font-size:11px; font-weight:bold; color:#d32f2f; min-height:14px; }
-    .ball-index{ font-size:11px; font-weight:bold; color:#777; min-height:13px; }
-    .ball{ width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; background:#f0f0f0; color:#333; border:1px solid #ccc; }
-    .ball.result-selected{ background:#1976d2; color:#fff; border:none; }
-    .ball.joker{ background:#ffebee; color:#c62828; border:1px solid #ffcdd2; }
-    .ball.joker.result-selected{ background:#f44336; color:#fff; border:none; }
-    .page-break{ page-break-after:always; break-after:page; }
-    @media print {
-        body{ background:#fff; }
-        .print-toolbar{ display:none!important; }
-        .page-sheet{ margin:0; max-width:none; box-shadow:none; border-radius:0; padding:14px; }
-    }
-</style>
-</head>
-<body>
-<div class="print-toolbar">
-    <div><strong>Tek Parça Yazdırma Çıktısı</strong> — Her liste kendi sayfasında</div>
-    <button type="button" onclick="window.print()">Yazdır / PDF Kaydet</button>
-</div>
-<div id="print-root"></div>
-<script>
-(function(){
-    const payload = ${safeJson};
-    const root = document.getElementById("print-root");
-    const pages = Array.isArray(payload.pages) ? payload.pages : [];
-    const esc = (s) => {
-        const d = document.createElement("div");
-        d.textContent = String(s == null ? "" : s);
-        return d.innerHTML;
-    };
-
-    if (pages.length === 0) {
-        root.innerHTML = '<div class="page-sheet"><p>Yazdırılacak kayıt bulunamadı.</p></div>';
-        return;
-    }
-
-    pages.forEach((pg, pIdx) => {
-        const sheet = document.createElement("section");
-        sheet.className = "page-sheet" + (pIdx < pages.length - 1 ? " page-break" : "");
-
-        const hdr = document.createElement("div");
-        hdr.className = "page-header";
-        hdr.innerHTML =
-            '<h2>' + esc(pg.groupName) + '</h2>' +
-            '<div class="page-meta">Sayfa ' + (pIdx + 1) + ' / ' + pages.length +
-            ' · Girilen Sıra Numaraları: ' + esc((pg.requestedSeqs || []).join(", ")) +
-            ' · Eşleşen Kayıt: ' + (pg.items || []).length + '</div>';
-        sheet.appendChild(hdr);
-
-        if (!pg.items || pg.items.length === 0) {
-            const p = document.createElement("p");
-            p.textContent = "Girilen sıra numaralarına karşılık kayıt bulunamadı.";
-            sheet.appendChild(p);
-        } else {
-            pg.items.forEach(it => {
-                const card = document.createElement("div");
-                card.className = "item-card";
-
-                const info = document.createElement("div");
-                info.className = "item-info";
-                info.innerHTML =
-                    '<strong>Liste Sıra No: ' + it.seqNo + '</strong> · ' +
-                    '<strong>' + it.columnNumber + '. Kolon</strong> ' +
-                    '(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">' + it.redNumber + '</span>)<br>' +
-                    'Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">' + it.blueRowNumber + '</strong> ' +
-                    '· Mavi Balon: <strong>' + it.ballNumber + '</strong>';
-
-                const preview = document.createElement("div");
-                preview.className = "balls-preview";
-
-                const resMain = new Set((pg.resultsMain || []).map(Number));
-                const resJoker = new Set((pg.resultsJoker || []).map(Number));
-
-                (it.numbers || []).forEach((num, idx) => {
-                    const wrap = document.createElement("div");
-                    wrap.className = "ball-item";
-                    const ord = document.createElement("div");
-                    ord.className = "ball-order";
-                    ord.textContent = idx === 0 ? it.redNumber : "";
-                    const ix = document.createElement("div");
-                    ix.className = "ball-index";
-                    ix.textContent = idx + 1;
-                    const b = document.createElement("div");
-                    b.className = "ball" + (resMain.has(Number(num)) ? " result-selected" : "");
-                    b.textContent = num;
-                    wrap.append(ord, ix, b);
-                    preview.appendChild(wrap);
-                });
-
-                (it.jokers || []).forEach((num, idx) => {
-                    const wrap = document.createElement("div");
-                    wrap.className = "ball-item";
-                    const ord = document.createElement("div");
-                    ord.className = "ball-order";
-                    const ix = document.createElement("div");
-                    ix.className = "ball-index";
-                    ix.textContent = (it.numbers ? it.numbers.length : 0) + idx + 1;
-                    const b = document.createElement("div");
-                    b.className = "ball joker" + (resJoker.has(Number(num)) ? " result-selected" : "");
-                    b.textContent = num;
-                    wrap.append(ord, ix, b);
-                    preview.appendChild(wrap);
-                });
-
-                card.append(info, preview);
-                sheet.appendChild(card);
-            });
-        }
-
-        root.appendChild(sheet);
-    });
-})();
-<\/script>
-</body>
-</html>`;
-}
-
-async function printSingleBlueBySequence(groupsMeta) {
-    const seqInputs = document.querySelectorAll(".single-blue-seq-input");
-    if (!seqInputs || seqInputs.length === 0) {
-        alert("Önce Tek Mavi Balon Olan Kolonları Bul butonuna basarak sonuç oluşturun.");
-        return;
-    }
-
-    const perListSeqs = [];
-    for (const inp of seqInputs) {
-        const groupId = String(inp.dataset.groupId || "");
-        const groupName = String(inp.dataset.groupName || "");
-        const rawVal = inp.value.trim();
-        if (!rawVal) continue;
-
-        let seqNums;
-        try {
-            seqNums = parseSequenceNumbersInput(rawVal);
-        } catch (err) {
-            alert(`${groupName}: ${err.message}`);
-            inp.focus();
-            return;
-        }
-        if (seqNums.length > 0) {
-            perListSeqs.push({ groupId, groupName, seqNums });
-        }
-    }
-
-    if (perListSeqs.length === 0) {
-        alert("Lütfen en az bir liste için liste numarası yanındaki sıra numarasını girin.");
-        return;
-    }
-
-    try {
-        setLoading(true);
-        const allGroups = await getAllGroups();
-        const groupsById = new Map(allGroups.map(g => [String(g.id), g]));
-        const matches = (singleBlueLastResults && Array.isArray(singleBlueLastResults.matches))
-            ? singleBlueLastResults.matches
-            : [];
-
-        const pages = perListSeqs.map(entry => {
-            const grp = groupsById.get(entry.groupId);
-            const listMatches = matches.filter(m => String(m.groupId) === entry.groupId);
-            const seqSet = new Set(entry.seqNums);
-            const matchedItems = [];
-
-            listMatches.forEach((m, idx) => {
-                const seqNo = idx + 1;
-                if (!seqSet.has(seqNo)) return;
-                const setObj = (grp && Array.isArray(grp.sets)) ? grp.sets[m.columnNumber - 1] : null;
-                matchedItems.push({
-                    seqNo,
-                    columnNumber: m.columnNumber,
-                    redNumber: m.redNumber,
-                    blueRowNumber: m.blueRowNumber,
-                    ballNumber: m.ballNumber,
-                    numbers: setObj && Array.isArray(setObj.numbers) ? setObj.numbers : [],
-                    jokers: setObj && Array.isArray(setObj.jokers) ? setObj.jokers : []
-                });
-            });
-
-            return {
-                groupId: entry.groupId,
-                groupName: grp ? grp.name : entry.groupName,
-                requestedSeqs: entry.seqNums,
-                resultsMain: grp && grp.results && Array.isArray(grp.results.main) ? grp.results.main : [],
-                resultsJoker: grp && grp.results && Array.isArray(grp.results.joker) ? grp.results.joker : [],
-                items: matchedItems
-            };
-        });
-
-        const htmlContent = buildSingleBluePrintDocumentHtml({
-            generatedAt: new Date().toISOString(),
-            pages
-        });
-
-        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const win = window.open(url, "_blank");
-        if (!win) {
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `Tek_Mavi_Balon_Yazdir_${new Date().toISOString().slice(0, 10)}.html`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        }
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) {
-        ErrorHandler.report("Single Blue Print Error", e);
-        alert(e?.message || "Yazdırma sayfası oluşturulamadı.");
-    } finally {
-        setLoading(false);
-    }
 }
 
 function renderSingleBlueResultsElement(data) {
@@ -4995,30 +4706,63 @@ function renderSingleBlueResultsElement(data) {
         return wrap;
     }
 
-    const listSequenceCounters = new Map();
-    const groupsOrder = [];
-    const groupsSeen = new Set();
+    const seqControlBox = document.createElement("div");
+    seqControlBox.style.margin = "10px 0 12px";
+    seqControlBox.style.padding = "10px";
+    seqControlBox.style.background = "#eef6ff";
+    seqControlBox.style.border = "1px solid #90caf9";
+    seqControlBox.style.borderRadius = "6px";
 
+    const seqLabel = document.createElement("label");
+    seqLabel.style.display = "block";
+    seqLabel.style.fontWeight = "bold";
+    seqLabel.style.fontSize = "13px";
+    seqLabel.style.color = "#1976d2";
+    seqLabel.textContent = "Liste numarası yanındaki sıra numarasına göre her liste için en üstte göster:";
+
+    const seqInput = document.createElement("input");
+    seqInput.type = "number";
+    seqInput.min = "1";
+    seqInput.step = "1";
+    seqInput.id = "single-blue-target-seq";
+    seqInput.placeholder = "Örn: 1, 2, 3...";
+    seqInput.value = singleBlueTargetSeqValue || "";
+    seqInput.style.marginBottom = "4px";
+
+    seqControlBox.append(seqLabel, seqInput);
+    wrap.appendChild(seqControlBox);
+
+    const groupedMatches = new Map();
     data.matches.forEach(item => {
         const listKey = item.groupId !== undefined && item.groupId !== null
             ? String(item.groupId)
             : String(item.groupName || "");
-        const seqNo = (listSequenceCounters.get(listKey) || 0) + 1;
-        listSequenceCounters.set(listKey, seqNo);
-
-        if (!groupsSeen.has(listKey)) {
-            groupsSeen.add(listKey);
-            groupsOrder.push({ groupId: listKey, groupName: item.groupName || "" });
+        if (!groupedMatches.has(listKey)) {
+            groupedMatches.set(listKey, {
+                groupName: item.groupName,
+                items: []
+            });
         }
+        groupedMatches.get(listKey).items.push(item);
+    });
 
+    const listResultsContainer = document.createElement("div");
+    wrap.appendChild(listResultsContainer);
+
+    function createSingleBlueItemRow(item, seqNo, isPinned) {
         const row = document.createElement("div");
         row.className = "single-blue-item";
+        if (isPinned) {
+            row.style.background = "#e8f5e9";
+            row.style.border = "2px solid #2e7d32";
+        }
 
         const meta = document.createElement("div");
         meta.className = "single-blue-meta";
         meta.innerHTML =
-            `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong><br>` +
-            `Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
+            `<strong>${seqNo}.</strong> <strong>${escapeHTML(item.groupName)}</strong>` +
+            (isPinned ? ` <span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#2e7d32;color:#fff;font-size:11px;font-weight:bold;">En Üstte</span>` : "") +
+            `<br>Kolon: <strong>${item.columnNumber}. Kolon</strong> ` +
             `(Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) | ` +
             `Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>`;
 
@@ -5039,57 +4783,83 @@ function renderSingleBlueResultsElement(data) {
 
         ballWrap.append(orderEl, indexEl, ballEl);
         row.append(meta, ballWrap);
-        wrap.appendChild(row);
-    });
+        return row;
+    }
 
-    const seqCard = document.createElement("div");
-    seqCard.className = "single-blue-seq-card";
+    function renderGroupedSingleBlueItems() {
+        listResultsContainer.innerHTML = "";
+        const rawTarget = String(seqInput.value || "").trim();
+        const parsedTarget = /^\d+$/.test(rawTarget) ? Number(rawTarget) : null;
+        const targetSeq = parsedTarget && Number.isSafeInteger(parsedTarget) && parsedTarget >= 1
+            ? parsedTarget
+            : null;
 
-    const seqTitle = document.createElement("div");
-    seqTitle.style.fontWeight = "bold";
-    seqTitle.style.color = "#1976d2";
-    seqTitle.style.marginBottom = "4px";
-    seqTitle.textContent = "Liste Sıra Numarasına Göre Tek Parça (Her Liste Başka Sayfada) Yazdır";
-    seqCard.appendChild(seqTitle);
+        if (targetSeq !== null) {
+            const topSummaryBox = document.createElement("div");
+            topSummaryBox.style.marginBottom = "14px";
+            topSummaryBox.style.padding = "10px";
+            topSummaryBox.style.background = "#f1f8e9";
+            topSummaryBox.style.border = "1px solid #81c784";
+            topSummaryBox.style.borderRadius = "8px";
 
-    const seqDesc = document.createElement("div");
-    seqDesc.style.fontSize = "12px";
-    seqDesc.style.color = "#555";
-    seqDesc.style.marginBottom = "8px";
-    seqDesc.textContent = "Her liste için kutudaki liste numarasının yanındaki sıra numaralarını girin (örnek: 1, 3, 5).";
-    seqCard.appendChild(seqDesc);
+            const topTitle = document.createElement("div");
+            topTitle.style.fontWeight = "bold";
+            topTitle.style.color = "#2e7d32";
+            topTitle.style.marginBottom = "6px";
+            topTitle.textContent = `Her Liste İçin ${targetSeq}. Sıra Numarası Bilgileri (En Üstte)`;
+            topSummaryBox.appendChild(topTitle);
 
-    groupsOrder.forEach((g, gIdx) => {
-        const row = document.createElement("div");
-        row.className = "single-blue-seq-row";
+            let anyFound = false;
+            groupedMatches.forEach(groupEntry => {
+                const idx = targetSeq - 1;
+                if (idx >= 0 && idx < groupEntry.items.length) {
+                    anyFound = true;
+                    topSummaryBox.appendChild(
+                        createSingleBlueItemRow(groupEntry.items[idx], targetSeq, true)
+                    );
+                } else {
+                    const missingNote = document.createElement("div");
+                    missingNote.style.fontSize = "13px";
+                    missingNote.style.color = "#d32f2f";
+                    missingNote.style.marginTop = "6px";
+                    missingNote.textContent = `${groupEntry.groupName}: ${targetSeq}. sıra numarası bulunamadı (toplam ${groupEntry.items.length} kayıt var).`;
+                    topSummaryBox.appendChild(missingNote);
+                }
+            });
 
-        const lbl = document.createElement("label");
-        lbl.textContent = `${gIdx + 1}. ${g.groupName}`;
+            if (anyFound || groupedMatches.size > 0) {
+                listResultsContainer.appendChild(topSummaryBox);
+            }
+        }
 
-        const inp = document.createElement("input");
-        inp.type = "text";
-        inp.className = "single-blue-seq-input";
-        inp.dataset.groupId = g.groupId;
-        inp.dataset.groupName = g.groupName;
-        inp.placeholder = "Sıra no (ör: 1, 2, 5)";
-        inp.value = singleBlueSeqInputsValue[g.groupId] || "";
-        inp.addEventListener("input", () => {
-            singleBlueSeqInputsValue[g.groupId] = inp.value;
-            saveSingleBlueState();
+        groupedMatches.forEach(groupEntry => {
+            const groupHeader = document.createElement("div");
+            groupHeader.style.fontWeight = "bold";
+            groupHeader.style.color = "#1976d2";
+            groupHeader.style.marginTop = "12px";
+            groupHeader.style.fontSize = "14px";
+            groupHeader.textContent = `${groupEntry.groupName} (${groupEntry.items.length} kayıt)`;
+            listResultsContainer.appendChild(groupHeader);
+
+            groupEntry.items.forEach((item, index) => {
+                const seqNo = index + 1;
+                if (targetSeq !== null && seqNo === targetSeq) {
+                    return;
+                }
+                listResultsContainer.appendChild(
+                    createSingleBlueItemRow(item, seqNo, false)
+                );
+            });
         });
+    }
 
-        row.append(lbl, inp);
-        seqCard.appendChild(row);
+    seqInput.addEventListener("input", () => {
+        singleBlueTargetSeqValue = seqInput.value;
+        saveSingleBlueState();
+        renderGroupedSingleBlueItems();
     });
 
-    const btnPrint = document.createElement("button");
-    btnPrint.type = "button";
-    btnPrint.style.marginTop = "10px";
-    btnPrint.textContent = "Seçilen Sıra Numaralarına Göre Yazdır";
-    btnPrint.addEventListener("click", () => printSingleBlueBySequence(groupsOrder));
-    seqCard.appendChild(btnPrint);
-
-    wrap.appendChild(seqCard);
+    renderGroupedSingleBlueItems();
 
     return wrap;
 }
@@ -5276,8 +5046,8 @@ function createSingleBlueSectionCard(groups) {
     btnClear.addEventListener("click", () => {
         selectedSingleBlueGroupIds = [];
         singleBlueRowNumbersValue = "";
+        singleBlueTargetSeqValue = "";
         singleBlueLastResults = null;
-        singleBlueSeqInputsValue = {};
         try {
             localStorage.removeItem(SINGLE_BLUE_STORAGE_KEY);
         } catch (_) {}
