@@ -4810,12 +4810,18 @@ function renderSingleBlueResultsElement(data) {
             topSummaryBox.appendChild(topTitle);
 
             let anyFound = false;
+            const collectedBlueRowNumbers = [];
             groupedMatches.forEach(groupEntry => {
                 const idx = targetSeq - 1;
                 if (idx >= 0 && idx < groupEntry.items.length) {
                     anyFound = true;
+                    const targetItem = groupEntry.items[idx];
+                    const grayRowNo = Number(targetItem.blueRowNumber);
+                    if (Number.isFinite(grayRowNo)) {
+                        collectedBlueRowNumbers.push(grayRowNo);
+                    }
                     topSummaryBox.appendChild(
-                        createSingleBlueItemRow(groupEntry.items[idx], targetSeq, true)
+                        createSingleBlueItemRow(targetItem, targetSeq, true)
                     );
                 } else {
                     const missingNote = document.createElement("div");
@@ -4826,6 +4832,31 @@ function renderSingleBlueResultsElement(data) {
                     topSummaryBox.appendChild(missingNote);
                 }
             });
+
+            if (collectedBlueRowNumbers.length > 0) {
+                const graySum = collectedBlueRowNumbers.reduce((acc, val) => acc + val, 0);
+                const grayCount = collectedBlueRowNumbers.length;
+                const grayAvgRaw = graySum / grayCount;
+                const grayAvgText = Number.isInteger(grayAvgRaw)
+                    ? String(grayAvgRaw)
+                    : grayAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+
+                const avgBox = document.createElement("div");
+                avgBox.style.marginTop = "10px";
+                avgBox.style.padding = "10px";
+                avgBox.style.background = "#ffffff";
+                avgBox.style.border = "1px solid #81c784";
+                avgBox.style.borderRadius = "6px";
+                avgBox.style.fontFamily = "monospace";
+                avgBox.style.fontSize = "14px";
+                avgBox.style.fontWeight = "bold";
+                avgBox.style.color = "#1b5e20";
+                avgBox.style.overflowWrap = "anywhere";
+                avgBox.textContent =
+                    `Gri Sıra Numaraları: ${collectedBlueRowNumbers.join(" + ")} = ${graySum} | ` +
+                    `Bölme: ${graySum} ÷ ${grayCount} = ${grayAvgText}`;
+                topSummaryBox.appendChild(avgBox);
+            }
 
             if (anyFound || groupedMatches.size > 0) {
                 listResultsContainer.appendChild(topSummaryBox);
