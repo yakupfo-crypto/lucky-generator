@@ -1300,7 +1300,7 @@ async function getAllGroups() {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB okuma transaction iptal edildi."));
+                fail(tx.error || new Error("DB okuma transaction iptal edildi."));
             };
         });
 
@@ -1361,7 +1361,7 @@ async function getGroupById(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB transaction iptal edildi."));
+                fail(tx.error || new Error("DB transaction iptal edildi."));
             };
         });
 
@@ -4894,7 +4894,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 const collectedBlueRowNumbers = [];
                 let firstListTargetItem = null;
 
-                groupedMatches.forEach((groupEntry, listKey) => {
+                groupedMatches.forEach(groupEntry => {
                     const idx = targetSeq - 1;
                     if (idx >= 0 && idx < groupEntry.items.length) {
                         anyFound = true;
@@ -4902,7 +4902,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         if (!firstListTargetItem) {
                             firstListTargetItem = targetItem;
                         }
-                        pinnedSet.add(`${listKey}::${idx}`);
+                        pinnedSet.add(`${groupEntry.groupName}::${idx}`);
                         const grayRowNo = Number(targetItem.blueRowNumber);
                         if (Number.isFinite(grayRowNo)) {
                             collectedBlueRowNumbers.push(grayRowNo);
@@ -5061,15 +5061,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             listResultsContainer.appendChild(topSummaryBox);
         }
 
-        groupedMatches.forEach((groupEntry, listKey) => {
-            const remainingItems = groupEntry.items
-                .map((item, index) => ({ item, seqNo: index + 1, index }))
-                .filter(entry => !pinnedSet.has(`${listKey}::${entry.index}`));
-
-            if (remainingItems.length === 0) {
-                return;
-            }
-
+        groupedMatches.forEach(groupEntry => {
             const groupHeader = document.createElement("div");
             groupHeader.style.fontWeight = "bold";
             groupHeader.style.color = "#1976d2";
@@ -5078,9 +5070,11 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             groupHeader.textContent = `${groupEntry.groupName} (${groupEntry.items.length} kayıt)`;
             listResultsContainer.appendChild(groupHeader);
 
-            remainingItems.forEach(({ item, seqNo }) => {
+            groupEntry.items.forEach((item, index) => {
+                const seqNo = index + 1;
+                const isPinned = pinnedSet.has(`${groupEntry.groupName}::${index}`);
                 listResultsContainer.appendChild(
-                    createSingleBlueItemRow(item, seqNo, false)
+                    createSingleBlueItemRow(item, seqNo, isPinned)
                 );
             });
         });
