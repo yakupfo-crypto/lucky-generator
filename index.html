@@ -4711,6 +4711,36 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         return wrap;
     }
 
+    const groupedMatches = new Map();
+    data.matches.forEach(item => {
+        const listKey = item.groupId !== undefined && item.groupId !== null
+            ? String(item.groupId)
+            : String(item.groupName || "");
+        if (!groupedMatches.has(listKey)) {
+            groupedMatches.set(listKey, {
+                groupName: item.groupName,
+                items: []
+            });
+        }
+        groupedMatches.get(listKey).items.push(item);
+    });
+
+    // Eksiksiz eşleşen (tüm listelerde ortak bulunan) sıra numaralarını bul
+    function getFullyMatchedSeqNumbers() {
+        const groupEntries = Array.from(groupedMatches.values());
+        if (groupEntries.length === 0) return [];
+        const minLen = Math.min(...groupEntries.map(g => g.items.length));
+        const matched = [];
+        for (let seq = 1; seq <= minLen; seq++) {
+            const idx = seq - 1;
+            const allHaveSeq = groupEntries.every(g => idx >= 0 && idx < g.items.length);
+            if (allHaveSeq) {
+                matched.push(seq);
+            }
+        }
+        return matched;
+    }
+
     const seqControlBox = document.createElement("div");
     seqControlBox.style.margin = "10px 0 12px";
     seqControlBox.style.padding = "10px";
@@ -4727,7 +4757,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
     const seqInput = document.createElement("input");
     seqInput.type = "text";
-    seqInput.inputMode = "numeric";
     seqInput.id = "single-blue-target-seq";
     seqInput.placeholder = "Örn: 1, 2, 3...";
     seqInput.value = singleBlueTargetSeqValue || "";
@@ -4735,51 +4764,36 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
     const seqBtnRow = document.createElement("div");
     seqBtnRow.style.display = "flex";
+    seqBtnRow.style.flexWrap = "wrap";
     seqBtnRow.style.gap = "8px";
-    seqBtnRow.style.marginTop = "4px";
 
-    const btnAutoExactSeq = document.createElement("button");
-    btnAutoExactSeq.type = "button";
-    btnAutoExactSeq.id = "btn-auto-exact-seq";
-    btnAutoExactSeq.textContent = "Eksiksiz Eşleşen Sıra No'ları Yaz";
-    btnAutoExactSeq.style.marginTop = "0";
-    btnAutoExactSeq.style.fontSize = "13px";
-    btnAutoExactSeq.style.padding = "8px";
+    const autoWriteBtn = document.createElement("button");
+    autoWriteBtn.type = "button";
+    autoWriteBtn.textContent = "Eksiksiz Eşleşen Sıra No'ları Yaz";
+    autoWriteBtn.style.flex = "1";
+    autoWriteBtn.style.minWidth = "180px";
+    autoWriteBtn.style.marginTop = "0";
+    autoWriteBtn.style.padding = "8px 10px";
+    autoWriteBtn.style.fontSize = "13px";
 
-    const btnClearExactSeq = document.createElement("button");
-    btnClearExactSeq.type = "button";
-    btnClearExactSeq.id = "btn-clear-exact-seq";
-    btnClearExactSeq.textContent = "Sıra No'yu Temizle";
-    btnClearExactSeq.style.marginTop = "0";
-    btnClearExactSeq.style.background = "#d32f2f";
-    btnClearExactSeq.style.fontSize = "13px";
-    btnClearExactSeq.style.padding = "8px";
+    const clearSeqBtn = document.createElement("button");
+    clearSeqBtn.type = "button";
+    clearSeqBtn.textContent = "Temizle";
+    clearSeqBtn.style.width = "auto";
+    clearSeqBtn.style.marginTop = "0";
+    clearSeqBtn.style.padding = "8px 14px";
+    clearSeqBtn.style.fontSize = "13px";
+    clearSeqBtn.style.background = "#757575";
 
-    const exactMatchesStatus = document.createElement("div");
-    exactMatchesStatus.id = "single-blue-exact-matches-status";
-    exactMatchesStatus.style.marginTop = "8px";
-    exactMatchesStatus.style.fontSize = "12px";
-    exactMatchesStatus.style.fontWeight = "bold";
-    exactMatchesStatus.style.color = "#1b5e20";
-    exactMatchesStatus.style.overflowWrap = "anywhere";
+    const seqStatusNote = document.createElement("div");
+    seqStatusNote.style.fontSize = "12px";
+    seqStatusNote.style.color = "#2e7d32";
+    seqStatusNote.style.fontWeight = "bold";
+    seqStatusNote.style.marginTop = "6px";
 
-    seqBtnRow.append(btnAutoExactSeq, btnClearExactSeq);
-    seqControlBox.append(seqLabel, seqInput, seqBtnRow, exactMatchesStatus);
+    seqBtnRow.append(autoWriteBtn, clearSeqBtn);
+    seqControlBox.append(seqLabel, seqInput, seqBtnRow, seqStatusNote);
     wrap.appendChild(seqControlBox);
-
-    const groupedMatches = new Map();
-    data.matches.forEach(item => {
-        const listKey = item.groupId !== undefined && item.groupId !== null
-            ? String(item.groupId)
-            : String(item.groupName || "");
-        if (!groupedMatches.has(listKey)) {
-            groupedMatches.set(listKey, {
-                groupName: item.groupName,
-                items: []
-            });
-        }
-        groupedMatches.get(listKey).items.push(item);
-    });
 
     const listResultsContainer = document.createElement("div");
     wrap.appendChild(listResultsContainer);
@@ -4821,52 +4835,32 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         return row;
     }
 
-    function getExactMatchingSeqNumbers() {
-        const entries = Array.from(groupedMatches.values());
-        if (entries.length < 2) return [];
-        const minLen = Math.min(...entries.map(e => e.items.length));
-        const exactSeqs = [];
-        for (let s = 1; s <= minLen; s++) {
-            const idx = s - 1;
-            const firstItem = entries[0].items[idx];
-            if (!firstItem) continue;
-            const firstRow = Number(firstItem.blueRowNumber);
-            if (!Number.isFinite(firstRow)) continue;
-            const allMatch = entries.every(e => {
-                const cur = e.items[idx];
-                return cur && Number(cur.blueRowNumber) === firstRow;
-            });
-            if (allMatch) {
-                exactSeqs.push(s);
+    function parseTargetSeqList(rawText) {
+        const tokens = String(rawText || "")
+            .split(/[\s,;]+/)
+            .map(t => t.trim())
+            .filter(Boolean);
+        const list = [];
+        const seen = new Set();
+        for (const tok of tokens) {
+            if (/^\d+$/.test(tok)) {
+                const n = Number(tok);
+                if (Number.isSafeInteger(n) && n >= 1 && !seen.has(n)) {
+                    seen.add(n);
+                    list.push(n);
+                }
             }
         }
-        return exactSeqs;
+        return list;
     }
 
     function renderGroupedSingleBlueItems() {
         listResultsContainer.innerHTML = "";
-        const rawTarget = String(seqInput.value || "").trim();
-        const targetSeqList = [];
-        const targetSeqSet = new Set();
+        const targetSeqs = parseTargetSeqList(seqInput.value);
+        const targetSeqSet = new Set(targetSeqs);
+        const pinnedSet = new Set();
 
-        if (rawTarget) {
-            rawTarget.split(/[\s,;]+/).filter(Boolean).forEach(tok => {
-                if (/^\d+$/.test(tok)) {
-                    const num = Number(tok);
-                    if (Number.isSafeInteger(num) && num >= 1 && !targetSeqSet.has(num)) {
-                        targetSeqSet.add(num);
-                        targetSeqList.push(num);
-                    }
-                }
-            });
-        }
-
-        const exactMatches = getExactMatchingSeqNumbers();
-        exactMatchesStatus.textContent = exactMatches.length > 0
-            ? `Eksiksiz eşleşen sıra numaraları: ${exactMatches.join(", ")}`
-            : "Tüm listelerde eksiksiz eşleşen sıra numarası bulunamadı.";
-
-        if (targetSeqList.length > 0) {
+        if (targetSeqs.length > 0) {
             const topSummaryBox = document.createElement("div");
             topSummaryBox.style.marginBottom = "14px";
             topSummaryBox.style.padding = "10px";
@@ -4877,24 +4871,43 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             const topTitle = document.createElement("div");
             topTitle.style.fontWeight = "bold";
             topTitle.style.color = "#2e7d32";
-            topTitle.style.marginBottom = "6px";
-            topTitle.textContent = `Her Liste İçin ${targetSeqList.join(", ")}. Sıra Numarası Bilgileri (En Üstte)`;
+            topTitle.style.marginBottom = "8px";
+            topTitle.textContent = "Her Liste İçin Sıra Numarası Bilgileri (En Üstte)";
             topSummaryBox.appendChild(topTitle);
 
-            let anyFound = false;
+            targetSeqs.forEach(targetSeq => {
+                const seqBlock = document.createElement("div");
+                seqBlock.style.marginBottom = "12px";
+                seqBlock.style.padding = "8px";
+                seqBlock.style.background = "#ffffff";
+                seqBlock.style.border = "1px solid #a5d6a7";
+                seqBlock.style.borderRadius = "6px";
 
-            targetSeqList.forEach(targetSeq => {
+                const seqHeading = document.createElement("div");
+                seqHeading.style.fontWeight = "bold";
+                seqHeading.style.color = "#1b5e20";
+                seqHeading.style.marginBottom = "6px";
+                seqHeading.textContent = `${targetSeq}. Sıra Numarası`;
+                seqBlock.appendChild(seqHeading);
+
+                let anyFound = false;
                 const collectedBlueRowNumbers = [];
+                let firstListTargetItem = null;
+
                 groupedMatches.forEach(groupEntry => {
                     const idx = targetSeq - 1;
                     if (idx >= 0 && idx < groupEntry.items.length) {
                         anyFound = true;
                         const targetItem = groupEntry.items[idx];
+                        if (!firstListTargetItem) {
+                            firstListTargetItem = targetItem;
+                        }
+                        pinnedSet.add(`${groupEntry.groupName}::${idx}`);
                         const grayRowNo = Number(targetItem.blueRowNumber);
                         if (Number.isFinite(grayRowNo)) {
                             collectedBlueRowNumbers.push(grayRowNo);
                         }
-                        topSummaryBox.appendChild(
+                        seqBlock.appendChild(
                             createSingleBlueItemRow(targetItem, targetSeq, true)
                         );
                     } else {
@@ -4903,7 +4916,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         missingNote.style.color = "#d32f2f";
                         missingNote.style.marginTop = "6px";
                         missingNote.textContent = `${groupEntry.groupName}: ${targetSeq}. sıra numarası bulunamadı (toplam ${groupEntry.items.length} kayıt var).`;
-                        topSummaryBox.appendChild(missingNote);
+                        seqBlock.appendChild(missingNote);
                     }
                 });
 
@@ -4916,57 +4929,46 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         : grayAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 
                     const avgBox = document.createElement("div");
-                    avgBox.style.marginTop = "10px";
-                    avgBox.style.padding = "10px";
-                    avgBox.style.background = "#ffffff";
+                    avgBox.style.marginTop = "8px";
+                    avgBox.style.padding = "8px";
+                    avgBox.style.background = "#f7fbff";
                     avgBox.style.border = "1px solid #81c784";
                     avgBox.style.borderRadius = "6px";
                     avgBox.style.fontFamily = "monospace";
-                    avgBox.style.fontSize = "14px";
+                    avgBox.style.fontSize = "13px";
                     avgBox.style.fontWeight = "bold";
                     avgBox.style.color = "#1b5e20";
                     avgBox.style.overflowWrap = "anywhere";
                     avgBox.textContent =
-                        `[${targetSeq}. Sıra] Gri Sıra Numaraları: ${collectedBlueRowNumbers.join(" + ")} = ${graySum} | ` +
+                        `Gri Sıra Numaraları: ${collectedBlueRowNumbers.join(" + ")} = ${graySum} | ` +
                         `Bölme: ${graySum} ÷ ${grayCount} = ${grayAvgText}`;
-                    topSummaryBox.appendChild(avgBox);
+                    seqBlock.appendChild(avgBox);
 
-                    // 5. Liste Balon Görünümü: 1 nolu listedeki kolon numarasını seçilen 5. listede bul,
-                    // bölme sonucunun tam kısmı (gri sıra no) ile o kolondaki balonu göster.
                     const targetGrayRow = Math.trunc(grayAvgRaw);
-                    let firstListTargetItem = null;
-                    for (const groupEntry of groupedMatches.values()) {
-                        const idx = targetSeq - 1;
-                        if (idx >= 0 && idx < groupEntry.items.length) {
-                            firstListTargetItem = groupEntry.items[idx];
-                            break;
-                        }
-                    }
-
                     const fifthResultBox = document.createElement("div");
-                    fifthResultBox.style.marginTop = "10px";
-                    fifthResultBox.style.padding = "10px";
-                    fifthResultBox.style.background = "#ffffff";
+                    fifthResultBox.style.marginTop = "8px";
+                    fifthResultBox.style.padding = "8px";
+                    fifthResultBox.style.background = "#f7fbff";
                     fifthResultBox.style.border = "1px solid #90caf9";
                     fifthResultBox.style.borderRadius = "6px";
 
                     const fifthResultTitle = document.createElement("div");
-                    fifthResultTitle.style.fontSize = "13px";
+                    fifthResultTitle.style.fontSize = "12px";
                     fifthResultTitle.style.fontWeight = "bold";
                     fifthResultTitle.style.color = "#1976d2";
-                    fifthResultTitle.style.marginBottom = "6px";
-                    fifthResultTitle.textContent = `5. Liste Karşılığı (${targetSeq}. Sıra - Balon Görünümü)`;
+                    fifthResultTitle.style.marginBottom = "4px";
+                    fifthResultTitle.textContent = "5. Liste Karşılığı (Balon Görünümü)";
                     fifthResultBox.appendChild(fifthResultTitle);
 
                     if (!singleBlueFifthGroupId) {
                         const msg = document.createElement("div");
-                        msg.style.fontSize = "13px";
+                        msg.style.fontSize = "12px";
                         msg.style.color = "#666";
                         msg.textContent = "Lütfen yukarıdaki '5. Listeyi Seç' kutusundan bir liste seçin.";
                         fifthResultBox.appendChild(msg);
                     } else if (!firstListTargetItem) {
                         const msg = document.createElement("div");
-                        msg.style.fontSize = "13px";
+                        msg.style.fontSize = "12px";
                         msg.style.color = "#d32f2f";
                         msg.textContent = "1 nolu listede bu sıra numarasına ait kayıt bulunamadı.";
                         fifthResultBox.appendChild(msg);
@@ -4976,7 +4978,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                             : null;
                         if (!fifthGroup || !Array.isArray(fifthGroup.sets)) {
                             const msg = document.createElement("div");
-                            msg.style.fontSize = "13px";
+                            msg.style.fontSize = "12px";
                             msg.style.color = "#d32f2f";
                             msg.textContent = "Seçilen 5. liste bulunamadı.";
                             fifthResultBox.appendChild(msg);
@@ -4986,7 +4988,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                             const colIdx = colNo - 1;
                             if (colIdx < 0 || colIdx >= fifthGroup.sets.length) {
                                 const msg = document.createElement("div");
-                                msg.style.fontSize = "13px";
+                                msg.style.fontSize = "12px";
                                 msg.style.color = "#d32f2f";
                                 msg.textContent = `${fifthGroup.name}: ${colNo}. kolon (Kırmızı: ${redNo}) bulunamadı.`;
                                 fifthResultBox.appendChild(msg);
@@ -5000,7 +5002,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                                     !Number.isFinite(Number(fifthSet.numbers[targetGrayRow - 1]))
                                 ) {
                                     const msg = document.createElement("div");
-                                    msg.style.fontSize = "13px";
+                                    msg.style.fontSize = "12px";
                                     msg.style.color = "#d32f2f";
                                     msg.textContent = `${fifthGroup.name}: ${colNo}. kolonda gri ${targetGrayRow} sıra numaralı balon bulunamadı.`;
                                     fifthResultBox.appendChild(msg);
@@ -5016,7 +5018,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                                     rowWrap.style.gap = "12px";
 
                                     const infoText = document.createElement("div");
-                                    infoText.style.fontSize = "13px";
+                                    infoText.style.fontSize = "12px";
                                     infoText.style.color = "#333";
                                     infoText.style.lineHeight = "1.5";
                                     infoText.innerHTML =
@@ -5048,13 +5050,15 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         }
                     }
 
-                    topSummaryBox.appendChild(fifthResultBox);
+                    seqBlock.appendChild(fifthResultBox);
+                }
+
+                if (anyFound || groupedMatches.size > 0) {
+                    topSummaryBox.appendChild(seqBlock);
                 }
             });
 
-            if (anyFound || groupedMatches.size > 0) {
-                listResultsContainer.appendChild(topSummaryBox);
-            }
+            listResultsContainer.appendChild(topSummaryBox);
         }
 
         groupedMatches.forEach(groupEntry => {
@@ -5068,7 +5072,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
             groupEntry.items.forEach((item, index) => {
                 const seqNo = index + 1;
-                if (targetSeqSet.has(seqNo)) {
+                if (pinnedSet.has(`${groupEntry.groupName}::${index}`)) {
                     return;
                 }
                 listResultsContainer.appendChild(
@@ -5078,43 +5082,35 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         });
     }
 
-    btnAutoExactSeq.addEventListener("click", () => {
-        const exactMatches = getExactMatchingSeqNumbers();
-        if (exactMatches.length === 0) {
-            alert("Tüm listelerde eksiksiz eşleşen sıra numarası bulunamadı.");
+    autoWriteBtn.addEventListener("click", () => {
+        const matchedSeqs = getFullyMatchedSeqNumbers();
+        if (matchedSeqs.length === 0) {
+            seqInput.value = "";
+            singleBlueTargetSeqValue = "";
+            seqStatusNote.textContent = "Tüm listelerde eksiksiz eşleşen sıra numarası bulunamadı.";
+            saveSingleBlueState();
+            renderGroupedSingleBlueItems();
             return;
         }
-        seqInput.value = exactMatches.join(", ");
-        singleBlueTargetSeqValue = seqInput.value;
+        const joined = matchedSeqs.join(", ");
+        seqInput.value = joined;
+        singleBlueTargetSeqValue = joined;
+        seqStatusNote.textContent = `Eksiksiz eşleşen sıra numaraları yazıldı (${matchedSeqs.length} adet).`;
         saveSingleBlueState();
         renderGroupedSingleBlueItems();
     });
 
-    btnClearExactSeq.addEventListener("click", () => {
+    clearSeqBtn.addEventListener("click", () => {
         seqInput.value = "";
         singleBlueTargetSeqValue = "";
+        seqStatusNote.textContent = "Sıra numarası alanı temizlendi.";
         saveSingleBlueState();
         renderGroupedSingleBlueItems();
     });
 
     seqInput.addEventListener("input", () => {
         singleBlueTargetSeqValue = seqInput.value;
-        saveSingleBlueState();
-        renderGroupedSingleBlueItems();
-    });
-
-    renderGroupedSingleBlueItems();
-    });
-
-    btnClearExactSeq.addEventListener("click", () => {
-        seqInput.value = "";
-        singleBlueTargetSeqValue = "";
-        saveSingleBlueState();
-        renderGroupedSingleBlueItems();
-    });
-
-    seqInput.addEventListener("input", () => {
-        singleBlueTargetSeqValue = seqInput.value;
+        seqStatusNote.textContent = "";
         saveSingleBlueState();
         renderGroupedSingleBlueItems();
     });
