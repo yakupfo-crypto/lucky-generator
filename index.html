@@ -4725,6 +4725,18 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
     seqLabel.style.color = "#1976d2";
     seqLabel.textContent = "Liste numarası yanındaki sıra numarasına göre her liste için en üstte göster:";
 
+    const seqInput = document.createElement("input");
+    seqInput.type = "number";
+    seqInput.min = "1";
+    seqInput.step = "1";
+    seqInput.id = "single-blue-target-seq";
+    seqInput.placeholder = "Örn: 1, 2, 3...";
+    seqInput.value = singleBlueTargetSeqValue || "";
+    seqInput.style.marginBottom = "4px";
+
+    seqControlBox.append(seqLabel, seqInput);
+    wrap.appendChild(seqControlBox);
+
     const groupedMatches = new Map();
     data.matches.forEach(item => {
         const listKey = item.groupId !== undefined && item.groupId !== null
@@ -4738,37 +4750,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         }
         groupedMatches.get(listKey).items.push(item);
     });
-
-    // Tüm listelerde eksiksiz eşleşen sıra numaralarını otomatik hesapla
-    const groupEntries = Array.from(groupedMatches.values());
-    const minMatchCount = groupEntries.length > 0
-        ? Math.min(...groupEntries.map(g => g.items.length))
-        : 0;
-    const autoCompleteSeqNumbers = minMatchCount > 0
-        ? Array.from({ length: minMatchCount }, (_, i) => i + 1)
-        : [];
-    const autoCompleteSeqText = autoCompleteSeqNumbers.join(", ");
-
-    const seqInput = document.createElement("input");
-    seqInput.type = "text";
-    seqInput.id = "single-blue-target-seq";
-    seqInput.placeholder = "Örn: 1, 2, 3...";
-    seqInput.value = autoCompleteSeqText;
-    singleBlueTargetSeqValue = autoCompleteSeqText;
-    saveSingleBlueState();
-    seqInput.style.marginBottom = "4px";
-
-    const seqAutoInfo = document.createElement("div");
-    seqAutoInfo.style.fontSize = "12px";
-    seqAutoInfo.style.color = autoCompleteSeqNumbers.length > 0 ? "#2e7d32" : "#d32f2f";
-    seqAutoInfo.style.fontWeight = "bold";
-    seqAutoInfo.style.marginTop = "2px";
-    seqAutoInfo.textContent = autoCompleteSeqNumbers.length > 0
-        ? `Eksiksiz eşleşen toplam ${autoCompleteSeqNumbers.length} sıra numarası otomatik yazıldı (${autoCompleteSeqText}).`
-        : "Tüm listelerde eksiksiz eşleşen sıra numarası bulunamadı.";
-
-    seqControlBox.append(seqLabel, seqInput, seqAutoInfo);
-    wrap.appendChild(seqControlBox);
 
     const listResultsContainer = document.createElement("div");
     wrap.appendChild(listResultsContainer);
@@ -4813,33 +4794,23 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
     function renderGroupedSingleBlueItems() {
         listResultsContainer.innerHTML = "";
         const rawTarget = String(seqInput.value || "").trim();
-        const targetSeqList = [];
-        const seenSeq = new Set();
+        const parsedTarget = /^\d+$/.test(rawTarget) ? Number(rawTarget) : null;
+        const targetSeq = parsedTarget && Number.isSafeInteger(parsedTarget) && parsedTarget >= 1
+            ? parsedTarget
+            : null;
 
-        if (rawTarget) {
-            rawTarget.split(/[\s,;]+/).forEach(token => {
-                if (/^\d+$/.test(token)) {
-                    const num = Number(token);
-                    if (Number.isSafeInteger(num) && num >= 1 && !seenSeq.has(num)) {
-                        seenSeq.add(num);
-                        targetSeqList.push(num);
-                    }
-                }
-            });
-        }
+        if (targetSeq !== null) {
+            const groupedEntries = Array.from(groupedMatches.values());
+            const allListsHaveTargetSeq =
+                groupedEntries.length > 0 &&
+                groupedEntries.every(groupEntry => {
+                    const idx = targetSeq - 1;
+                    return idx >= 0 && idx < groupEntry.items.length;
+                });
 
-        // Sadece tüm listelerde eksiksiz eşleşen sıra numaralarını en üstte göster
-        const pinnedSeqSet = new Set();
-        targetSeqList.forEach(targetSeq => {
-            const idx = targetSeq - 1;
-            const isCompleteMatch = groupEntries.length > 0 &&
-                groupEntries.every(groupEntry => idx >= 0 && idx < groupEntry.items.length);
-
-            if (!isCompleteMatch) {
+            if (!allListsHaveTargetSeq) {
                 return;
             }
-
-            pinnedSeqSet.add(targetSeq);
 
             const topSummaryBox = document.createElement("div");
             topSummaryBox.style.marginBottom = "14px";
@@ -4855,8 +4826,11 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             topTitle.textContent = `Her Liste İçin ${targetSeq}. Sıra Numarası Bilgileri (En Üstte)`;
             topSummaryBox.appendChild(topTitle);
 
+            let anyFound = false;
             const collectedBlueRowNumbers = [];
-            groupedMatches.forEach(groupEntry => {
+            groupedEntries.forEach(groupEntry => {
+                const idx = targetSeq - 1;
+                anyFound = true;
                 const targetItem = groupEntry.items[idx];
                 const grayRowNo = Number(targetItem.blueRowNumber);
                 if (Number.isFinite(grayRowNo)) {
@@ -4896,6 +4870,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 const targetGrayRow = Math.trunc(grayAvgRaw);
                 let firstListTargetItem = null;
                 for (const groupEntry of groupedMatches.values()) {
+                    const idx = targetSeq - 1;
                     if (idx >= 0 && idx < groupEntry.items.length) {
                         firstListTargetItem = groupEntry.items[idx];
                         break;
@@ -5010,8 +4985,14 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 topSummaryBox.appendChild(fifthResultBox);
             }
 
-            listResultsContainer.appendChild(topSummaryBox);
-        });
+            if (anyFound || groupedMatches.size > 0) {
+                listResultsContainer.appendChild(topSummaryBox);
+            }
+        }
+
+        if (targetSeq !== null) {
+            return;
+        }
 
         groupedMatches.forEach(groupEntry => {
             const groupHeader = document.createElement("div");
@@ -5024,9 +5005,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
             groupEntry.items.forEach((item, index) => {
                 const seqNo = index + 1;
-                if (pinnedSeqSet.has(seqNo)) {
-                    return;
-                }
                 listResultsContainer.appendChild(
                     createSingleBlueItemRow(item, seqNo, false)
                 );
