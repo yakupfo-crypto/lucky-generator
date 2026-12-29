@@ -1169,7 +1169,7 @@ async function saveDraft(id,data) {
             };
 
             tx.onabort = () => {
-                fail(new Error("Draft yazma işlemi iptal edildi."));
+                fail(tx.error || new Error("Draft yazma işlemi iptal edildi."));
             };
         });
 
@@ -1222,7 +1222,7 @@ async function deleteDraft(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("Draft silme işlemi iptal edildi."));
+                fail(tx.error || new Error("Draft silme işlemi iptal edildi."));
             };
         });
 
@@ -1300,7 +1300,7 @@ async function getAllGroups() {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB okuma transaction iptal edildi."));
+                fail(tx.error || new Error("DB okuma transaction iptal edildi."));
             };
         });
 
@@ -1361,7 +1361,7 @@ async function getGroupById(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB transaction iptal edildi."));
+                fail(tx.error || new Error("DB transaction iptal edildi."));
             };
         });
 
@@ -4718,7 +4718,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             : String(item.groupName || "");
         if (!groupedMatches.has(listKey)) {
             groupedMatches.set(listKey, {
-                groupId: listKey,
                 groupName: item.groupName,
                 items: []
             });
@@ -4858,6 +4857,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
     function renderGroupedSingleBlueItems() {
         listResultsContainer.innerHTML = "";
         const targetSeqs = parseTargetSeqList(seqInput.value);
+        const targetSeqSet = new Set(targetSeqs);
         const pinnedSet = new Set();
 
         if (targetSeqs.length > 0) {
@@ -4902,7 +4902,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         if (!firstListTargetItem) {
                             firstListTargetItem = targetItem;
                         }
-                        pinnedSet.add(`${groupEntry.groupId}::${idx}`);
+                        pinnedSet.add(`${groupEntry.groupName}::${idx}`);
                         const grayRowNo = Number(targetItem.blueRowNumber);
                         if (Number.isFinite(grayRowNo)) {
                             collectedBlueRowNumbers.push(grayRowNo);
@@ -5061,6 +5061,21 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             listResultsContainer.appendChild(topSummaryBox);
         }
 
+        const allListsSummaryBox = document.createElement("div");
+        allListsSummaryBox.style.marginTop = "12px";
+        allListsSummaryBox.style.padding = "10px";
+        allListsSummaryBox.style.background = "#ffffff";
+        allListsSummaryBox.style.border = "1px solid #bbdefb";
+        allListsSummaryBox.style.borderRadius = "8px";
+
+        const allListsTitle = document.createElement("div");
+        allListsTitle.style.fontWeight = "bold";
+        allListsTitle.style.color = "#1976d2";
+        allListsTitle.style.fontSize = "14px";
+        allListsTitle.style.marginBottom = "6px";
+        allListsTitle.textContent = "Tüm Listelerin Tam Kayıtları (Eksiksiz Görünüm)";
+        allListsSummaryBox.appendChild(allListsTitle);
+
         groupedMatches.forEach(groupEntry => {
             const groupHeader = document.createElement("div");
             groupHeader.style.fontWeight = "bold";
@@ -5068,18 +5083,18 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             groupHeader.style.marginTop = "12px";
             groupHeader.style.fontSize = "14px";
             groupHeader.textContent = `${groupEntry.groupName} (${groupEntry.items.length} kayıt)`;
-            listResultsContainer.appendChild(groupHeader);
+            allListsSummaryBox.appendChild(groupHeader);
 
             groupEntry.items.forEach((item, index) => {
                 const seqNo = index + 1;
-                if (pinnedSet.has(`${groupEntry.groupId}::${index}`)) {
-                    return;
-                }
-                listResultsContainer.appendChild(
-                    createSingleBlueItemRow(item, seqNo, false)
+                const isPinned = pinnedSet.has(`${groupEntry.groupName}::${index}`);
+                allListsSummaryBox.appendChild(
+                    createSingleBlueItemRow(item, seqNo, isPinned)
                 );
             });
         });
+
+        listResultsContainer.appendChild(allListsSummaryBox);
     }
 
     autoWriteBtn.addEventListener("click", () => {
