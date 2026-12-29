@@ -4861,6 +4861,29 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         const pinnedSet = new Set();
 
         if (targetSeqs.length > 0) {
+            const fifthTopBox = document.createElement("div");
+            fifthTopBox.style.marginBottom = "14px";
+            fifthTopBox.style.padding = "10px";
+            fifthTopBox.style.background = "#e3f2fd";
+            fifthTopBox.style.border = "2px solid #1976d2";
+            fifthTopBox.style.borderRadius = "8px";
+
+            const fifthTopTitle = document.createElement("div");
+            fifthTopTitle.style.fontWeight = "bold";
+            fifthTopTitle.style.color = "#1565c0";
+            fifthTopTitle.style.marginBottom = "8px";
+            fifthTopTitle.style.fontSize = "14px";
+            fifthTopTitle.textContent = "5. Liste Karşılığı (Balon Görünümü) — Sıralı Özet (En Üstte)";
+            fifthTopBox.appendChild(fifthTopTitle);
+
+            const fifthTopList = document.createElement("div");
+            fifthTopList.style.display = "flex";
+            fifthTopList.style.flexDirection = "column";
+            fifthTopList.style.gap = "8px";
+            fifthTopBox.appendChild(fifthTopList);
+
+            let fifthTopCount = 0;
+
             const topSummaryBox = document.createElement("div");
             topSummaryBox.style.marginBottom = "14px";
             topSummaryBox.style.padding = "10px";
@@ -5050,6 +5073,19 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                         }
                     }
 
+                    const topClone = fifthResultBox.cloneNode(true);
+                    topClone.style.marginTop = "0";
+                    topClone.style.background = "#ffffff";
+                    const cloneHeader = document.createElement("div");
+                    cloneHeader.style.fontSize = "12px";
+                    cloneHeader.style.fontWeight = "bold";
+                    cloneHeader.style.color = "#1b5e20";
+                    cloneHeader.style.marginBottom = "4px";
+                    cloneHeader.textContent = `${targetSeq}. Sıra Numarası`;
+                    topClone.insertBefore(cloneHeader, topClone.firstChild);
+                    fifthTopList.appendChild(topClone);
+                    fifthTopCount++;
+
                     seqBlock.appendChild(fifthResultBox);
                 }
 
@@ -5058,6 +5094,9 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 }
             });
 
+            if (fifthTopCount > 0) {
+                listResultsContainer.appendChild(fifthTopBox);
+            }
             listResultsContainer.appendChild(topSummaryBox);
         }
 
