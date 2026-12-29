@@ -5082,70 +5082,170 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         });
     }
 
-    function buildCombinedSingleBluePiece() {
-        const existingPiece = wrap.querySelector("#single-blue-combined-piece");
-        if (existingPiece) {
-            existingPiece.remove();
-        }
+    // --- Tek Parça İndirilebilir .html Dışa Aktarma (Tek Mavi Balon + Eksiksiz Eşleşen Sıra No'ları) ---
+    function buildSinglePieceSnapshotHtml(matchedSeqsOverride = null) {
+        const groupEntries = Array.from(groupedMatches.values());
+        const targetSeqs = Array.isArray(matchedSeqsOverride)
+            ? matchedSeqsOverride
+            : getFullyMatchedSeqNumbers();
 
-        const piece = document.createElement("div");
-        piece.id = "single-blue-combined-piece";
-        piece.style.marginTop = "14px";
-        piece.style.padding = "12px";
-        piece.style.background = "#ffffff";
-        piece.style.border = "2px solid #1976d2";
-        piece.style.borderRadius = "8px";
+        const seqSummaryBlocksHtml = targetSeqs.map(targetSeq => {
+            const idx = targetSeq - 1;
+            const collectedBlueRowNumbers = [];
+            let firstListTargetItem = null;
 
-        const pieceHeader = document.createElement("div");
-        pieceHeader.style.display = "flex";
-        pieceHeader.style.flexWrap = "wrap";
-        pieceHeader.style.alignItems = "center";
-        pieceHeader.style.justifyContent = "space-between";
-        pieceHeader.style.gap = "8px";
-        pieceHeader.style.marginBottom = "10px";
-        pieceHeader.style.paddingBottom = "8px";
-        pieceHeader.style.borderBottom = "1px solid #bbdefb";
+            const rowsHtml = groupEntries.map(groupEntry => {
+                if (idx >= 0 && idx < groupEntry.items.length) {
+                    const targetItem = groupEntry.items[idx];
+                    if (!firstListTargetItem) firstListTargetItem = targetItem;
+                    const grayRowNo = Number(targetItem.blueRowNumber);
+                    if (Number.isFinite(grayRowNo)) collectedBlueRowNumbers.push(grayRowNo);
+                    return `
+                        <div class="single-blue-item" style="background:#e8f5e9;border:2px solid #2e7d32;">
+                            <div class="single-blue-meta">
+                                <strong>${targetSeq}.</strong> <strong>${escapeHTML(groupEntry.groupName)}</strong>
+                                <span style="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:#2e7d32;color:#fff;font-size:11px;font-weight:bold;">En Üstte</span><br>
+                                Kolon: <strong>${targetItem.columnNumber}. Kolon</strong>
+                                (Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${targetItem.redNumber}</span>) |
+                                Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${targetItem.blueRowNumber}</strong>
+                            </div>
+                            <div class="ball-item">
+                                <div class="ball-order">${targetItem.redNumber}</div>
+                                <div class="ball-index">${targetItem.blueRowNumber}</div>
+                                <div class="ball selected result-selected">${targetItem.ballNumber}</div>
+                            </div>
+                        </div>`;
+                }
+                return `<div style="font-size:13px;color:#d32f2f;margin-top:6px;">${escapeHTML(groupEntry.groupName)}: ${targetSeq}. sıra numarası bulunamadı (toplam ${groupEntry.items.length} kayıt var).</div>`;
+            }).join("");
 
-        const pieceTitle = document.createElement("div");
-        pieceTitle.style.fontWeight = "bold";
-        pieceTitle.style.color = "#1976d2";
-        pieceTitle.style.fontSize = "14px";
-        pieceTitle.textContent = "Tek Parça Görünüm — Tüm Listeler ve Eşleşen Sıra No'lar";
+            let avgAndFifthHtml = "";
+            if (collectedBlueRowNumbers.length > 0) {
+                const graySum = collectedBlueRowNumbers.reduce((acc, val) => acc + val, 0);
+                const grayCount = collectedBlueRowNumbers.length;
+                const grayAvgRaw = graySum / grayCount;
+                const grayAvgText = Number.isInteger(grayAvgRaw)
+                    ? String(grayAvgRaw)
+                    : grayAvgRaw.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+                const targetGrayRow = Math.trunc(grayAvgRaw);
 
-        const copyPieceBtn = document.createElement("button");
-        copyPieceBtn.type = "button";
-        copyPieceBtn.textContent = "Tek Parça Metni Kopyala";
-        copyPieceBtn.style.width = "auto";
-        copyPieceBtn.style.marginTop = "0";
-        copyPieceBtn.style.padding = "6px 12px";
-        copyPieceBtn.style.fontSize = "12px";
-        copyPieceBtn.addEventListener("click", () => {
-            const lines = [];
-            groupedMatches.forEach(groupEntry => {
-                lines.push(`${groupEntry.groupName} (${groupEntry.items.length} kayıt):`);
-                groupEntry.items.forEach((item, idx) => {
-                    lines.push(
-                        `  ${idx + 1}. Kolon: ${item.columnNumber}. Kolon | Kırmızı: ${item.redNumber} | Gri Sıra: ${item.blueRowNumber} | Balon: ${item.ballNumber}`
-                    );
-                });
-            });
-            const textToCopy = lines.join("\n");
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(textToCopy).then(() => {
-                    copyPieceBtn.textContent = "Kopyalandı";
-                    setTimeout(() => { copyPieceBtn.textContent = "Tek Parça Metni Kopyala"; }, 1800);
-                }).catch(() => {});
+                let fifthHtml = `<div style="font-size:12px;color:#666;">Lütfen yukarıdaki '5. Listeyi Seç' kutusundan bir liste seçin.</div>`;
+                if (singleBlueFifthGroupId && firstListTargetItem) {
+                    const fifthGroup = Array.isArray(allGroupsList)
+                        ? allGroupsList.find(g => String(g.id) === String(singleBlueFifthGroupId))
+                        : null;
+                    if (fifthGroup && Array.isArray(fifthGroup.sets)) {
+                        const colNo = Number(firstListTargetItem.columnNumber);
+                        const redNo = Number(firstListTargetItem.redNumber);
+                        const colIdx = colNo - 1;
+                        const fifthSet = (colIdx >= 0 && colIdx < fifthGroup.sets.length) ? fifthGroup.sets[colIdx] : null;
+                        if (fifthSet && Array.isArray(fifthSet.numbers) && targetGrayRow >= 1 && fifthSet.numbers.length >= targetGrayRow && Number.isFinite(Number(fifthSet.numbers[targetGrayRow - 1]))) {
+                            const foundBallNumber = Number(fifthSet.numbers[targetGrayRow - 1]);
+                            const isBlue = Array.isArray(fifthGroup.results?.main) && fifthGroup.results.main.map(Number).includes(foundBallNumber);
+                            fifthHtml = `
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+                                    <div style="font-size:12px;color:#333;line-height:1.5;">
+                                        <strong>${escapeHTML(fifthGroup.name)}</strong><br>
+                                        1. Liste Kolon No: <strong>${colNo}. Kolon</strong> (Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${redNo}</span>) |
+                                        Bölme Sonucu Gri Sıra No: <strong style="color:#1b5e20;">${targetGrayRow}</strong>
+                                    </div>
+                                    <div class="ball-item">
+                                        <div class="ball-order">${redNo}</div>
+                                        <div class="ball-index">${targetGrayRow}</div>
+                                        <div class="ball selected${isBlue ? " result-selected" : ""}">${foundBallNumber}</div>
+                                    </div>
+                                </div>`;
+                        } else {
+                            fifthHtml = `<div style="font-size:12px;color:#d32f2f;">${escapeHTML(fifthGroup.name)}: ${colNo}. kolonda gri ${targetGrayRow} sıra numaralı balon bulunamadı.</div>`;
+                        }
+                    }
+                }
+
+                avgAndFifthHtml = `
+                    <div style="margin-top:8px;padding:8px;background:#f7fbff;border:1px solid #81c784;border-radius:6px;font-family:monospace;font-size:13px;font-weight:bold;color:#1b5e20;overflow-wrap:anywhere;">
+                        Gri Sıra Numaraları: ${collectedBlueRowNumbers.join(" + ")} = ${graySum} | Bölme: ${graySum} ÷ ${grayCount} = ${grayAvgText}
+                    </div>
+                    <div style="margin-top:8px;padding:8px;background:#f7fbff;border:1px solid #90caf9;border-radius:6px;">
+                        <div style="font-size:12px;font-weight:bold;color:#1976d2;margin-bottom:4px;">5. Liste Karşılığı (Balon Görünümü)</div>
+                        ${fifthHtml}
+                    </div>`;
             }
-        });
 
-        pieceHeader.append(pieceTitle, copyPieceBtn);
-        piece.appendChild(pieceHeader);
+            return `
+                <div style="margin-bottom:12px;padding:8px;background:#ffffff;border:1px solid #a5d6a7;border-radius:6px;">
+                    <div style="font-weight:bold;color:#1b5e20;margin-bottom:6px;">${targetSeq}. Sıra Numarası</div>
+                    ${rowsHtml}
+                    ${avgAndFifthHtml}
+                </div>`;
+        }).join("");
 
-        const sourceContainer = listResultsContainer.cloneNode(true);
-        sourceContainer.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
-        piece.appendChild(sourceContainer);
+        const allGroupedHtml = groupEntries.map(groupEntry => {
+            const itemsHtml = groupEntry.items.map((item, idx) => `
+                <div class="single-blue-item">
+                    <div class="single-blue-meta">
+                        <strong>${idx + 1}.</strong> <strong>${escapeHTML(groupEntry.groupName)}</strong><br>
+                        Kolon: <strong>${item.columnNumber}. Kolon</strong>
+                        (Kırmızı: <span style="color:#d32f2f;font-weight:bold;">${item.redNumber}</span>) |
+                        Tek Mavi Balonun Gri Sıra No: <strong style="color:#1b5e20;">${item.blueRowNumber}</strong>
+                    </div>
+                    <div class="ball-item">
+                        <div class="ball-order">${item.redNumber}</div>
+                        <div class="ball-index">${item.blueRowNumber}</div>
+                        <div class="ball selected result-selected">${item.ballNumber}</div>
+                    </div>
+                </div>`).join("");
+            return `
+                <div style="font-weight:bold;color:#1976d2;margin-top:12px;font-size:14px;">${escapeHTML(groupEntry.groupName)} (${groupEntry.items.length} kayıt)</div>
+                ${itemsHtml}`;
+        }).join("");
 
-        wrap.appendChild(piece);
+        const styleBlock = document.querySelector("style")?.textContent || "";
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        const bodyContent = `
+<div class="container">
+    <div class="single-blue-results">
+        <div style="font-weight:bold;color:#1976d2;margin-bottom:6px;">Sonuçlar — Sadece 1 Adet Mavi Balon Bulunan Kolonlar (Toplam: ${data.matches.length} adet)</div>
+        <div style="font-size:13px;color:#555;margin-bottom:8px;">Taranan gri sıra numaraları: ${data.rowNumbers.join(", ")}</div>
+        <div style="margin:10px 0 12px;padding:10px;background:#eef6ff;border:1px solid #90caf9;border-radius:6px;">
+            <div style="font-weight:bold;font-size:13px;color:#1976d2;">Eksiksiz Eşleşen Sıra No'ları: ${escapeHTML(targetSeqs.join(", ") || "-")}</div>
+        </div>
+        <div style="margin-bottom:14px;padding:10px;background:#f1f8e9;border:1px solid #81c784;border-radius:8px;">
+            <div style="font-weight:bold;color:#2e7d32;margin-bottom:8px;">Her Liste İçin Sıra Numarası Bilgileri (En Üstte)</div>
+            ${seqSummaryBlocksHtml || '<div class="four-gap-empty">Eksiksiz eşleşen sıra numarası bulunamadı.</div>'}
+        </div>
+        ${allGroupedHtml}
+    </div>
+</div>`;
+
+        return {
+            filename: `Tek_Mavi_Balon_Eksiksiz_Eslesen_${dateStamp}.html`,
+            content: `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tek Mavi Balon - Eksiksiz Eşleşen Sıra No'ları</title>
+<style>${styleBlock}</style>
+</head>
+<body>
+<header>Lucky Generator - Tek Mavi Balon Raporu</header>
+${bodyContent}
+</body>
+</html>`
+        };
+    }
+
+    function triggerSinglePieceHtmlDownload(matchedSeqsOverride = null) {
+        const snapshot = buildSinglePieceSnapshotHtml(matchedSeqsOverride);
+        const blob = new Blob([snapshot.content], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = snapshot.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     autoWriteBtn.addEventListener("click", () => {
@@ -5156,16 +5256,15 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             seqStatusNote.textContent = "Tüm listelerde eksiksiz eşleşen sıra numarası bulunamadı.";
             saveSingleBlueState();
             renderGroupedSingleBlueItems();
-            buildCombinedSingleBluePiece();
             return;
         }
         const joined = matchedSeqs.join(", ");
         seqInput.value = joined;
         singleBlueTargetSeqValue = joined;
-        seqStatusNote.textContent = `Eksiksiz eşleşen sıra numaraları yazıldı (${matchedSeqs.length} adet).`;
+        seqStatusNote.textContent = `Eksiksiz eşleşen sıra numaraları yazıldı (${matchedSeqs.length} adet) ve tek parça .html indirildi.`;
         saveSingleBlueState();
         renderGroupedSingleBlueItems();
-        buildCombinedSingleBluePiece();
+        triggerSinglePieceHtmlDownload(matchedSeqs);
     });
 
     clearSeqBtn.addEventListener("click", () => {
@@ -5174,8 +5273,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
         seqStatusNote.textContent = "Sıra numarası alanı temizlendi.";
         saveSingleBlueState();
         renderGroupedSingleBlueItems();
-        const existingPiece = wrap.querySelector("#single-blue-combined-piece");
-        if (existingPiece) existingPiece.remove();
     });
 
     seqInput.addEventListener("input", () => {
