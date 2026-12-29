@@ -4876,6 +4876,18 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             fifthTopTitle.textContent = "5. Liste Karşılığı (Balon Görünümü) — Sıralı Özet (En Üstte)";
             fifthTopBox.appendChild(fifthTopTitle);
 
+            const fifthTopNumbersRow = document.createElement("div");
+            fifthTopNumbersRow.style.display = "flex";
+            fifthTopNumbersRow.style.flexWrap = "wrap";
+            fifthTopNumbersRow.style.alignItems = "flex-end";
+            fifthTopNumbersRow.style.gap = "12px";
+            fifthTopNumbersRow.style.marginBottom = "10px";
+            fifthTopNumbersRow.style.padding = "8px 10px";
+            fifthTopNumbersRow.style.background = "#ffffff";
+            fifthTopNumbersRow.style.border = "1px solid #90caf9";
+            fifthTopNumbersRow.style.borderRadius = "6px";
+            fifthTopBox.appendChild(fifthTopNumbersRow);
+
             const fifthTopList = document.createElement("div");
             fifthTopList.style.display = "flex";
             fifthTopList.style.flexDirection = "column";
@@ -5068,6 +5080,29 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                                     ballWrap.append(orderEl, indexEl, ballEl);
                                     rowWrap.append(infoText, ballWrap);
                                     fifthResultBox.appendChild(rowWrap);
+
+                                    const plainNumItem = document.createElement("div");
+                                    plainNumItem.style.display = "flex";
+                                    plainNumItem.style.flexDirection = "column";
+                                    plainNumItem.style.alignItems = "center";
+                                    plainNumItem.style.minWidth = "26px";
+
+                                    const plainGrayEl = document.createElement("div");
+                                    plainGrayEl.style.fontSize = "11px";
+                                    plainGrayEl.style.fontWeight = "bold";
+                                    plainGrayEl.style.color = "#888";
+                                    plainGrayEl.style.lineHeight = "14px";
+                                    plainGrayEl.textContent = targetGrayRow;
+
+                                    const plainValEl = document.createElement("div");
+                                    plainValEl.style.fontSize = "16px";
+                                    plainValEl.style.fontWeight = "bold";
+                                    plainValEl.style.color = isBlue ? "#1976d2" : "#333";
+                                    plainValEl.style.lineHeight = "20px";
+                                    plainValEl.textContent = foundBallNumber;
+
+                                    plainNumItem.append(plainGrayEl, plainValEl);
+                                    fifthTopNumbersRow.appendChild(plainNumItem);
                                 }
                             }
                         }
@@ -5094,6 +5129,9 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 }
             });
 
+            if (fifthTopNumbersRow.children.length === 0) {
+                fifthTopNumbersRow.style.display = "none";
+            }
             if (fifthTopCount > 0) {
                 listResultsContainer.appendChild(fifthTopBox);
             }
