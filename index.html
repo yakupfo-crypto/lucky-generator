@@ -4734,7 +4734,43 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
     seqInput.value = singleBlueTargetSeqValue || "";
     seqInput.style.marginBottom = "4px";
 
-    seqControlBox.append(seqLabel, seqInput);
+    const seqBtnRow = document.createElement("div");
+    seqBtnRow.style.display = "flex";
+    seqBtnRow.style.flexWrap = "wrap";
+    seqBtnRow.style.gap = "8px";
+    seqBtnRow.style.marginTop = "6px";
+
+    const autoFillSeqBtn = document.createElement("button");
+    autoFillSeqBtn.type = "button";
+    autoFillSeqBtn.id = "btn-autofill-matching-seq";
+    autoFillSeqBtn.textContent = "Eksiksiz Eşleşen Sıra Numaralarını Yaz";
+    autoFillSeqBtn.style.flex = "1 1 220px";
+    autoFillSeqBtn.style.marginTop = "0";
+    autoFillSeqBtn.style.background = "#2e7d32";
+
+    const clearSeqBtn = document.createElement("button");
+    clearSeqBtn.type = "button";
+    clearSeqBtn.id = "btn-clear-matching-seq";
+    clearSeqBtn.textContent = "Sıra Numaralarını Temizle";
+    clearSeqBtn.style.flex = "1 1 160px";
+    clearSeqBtn.style.marginTop = "0";
+    clearSeqBtn.style.background = "#d32f2f";
+
+    const matchingSeqOutput = document.createElement("div");
+    matchingSeqOutput.id = "single-blue-matching-seq-output";
+    matchingSeqOutput.style.marginTop = "8px";
+    matchingSeqOutput.style.padding = "8px 10px";
+    matchingSeqOutput.style.background = "#ffffff";
+    matchingSeqOutput.style.border = "1px solid #90caf9";
+    matchingSeqOutput.style.borderRadius = "6px";
+    matchingSeqOutput.style.fontSize = "13px";
+    matchingSeqOutput.style.color = "#1b5e20";
+    matchingSeqOutput.style.fontWeight = "bold";
+    matchingSeqOutput.style.overflowWrap = "anywhere";
+    matchingSeqOutput.style.display = "none";
+
+    seqBtnRow.append(autoFillSeqBtn, clearSeqBtn);
+    seqControlBox.append(seqLabel, seqInput, seqBtnRow, matchingSeqOutput);
     wrap.appendChild(seqControlBox);
 
     const groupedMatches = new Map();
@@ -4799,19 +4835,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             ? parsedTarget
             : null;
 
-        if (targetSeq !== null) {
-            const groupedEntries = Array.from(groupedMatches.values());
-            const allListsHaveTargetSeq =
-                groupedEntries.length > 0 &&
-                groupedEntries.every(groupEntry => {
-                    const idx = targetSeq - 1;
-                    return idx >= 0 && idx < groupEntry.items.length;
-                });
-
-            if (!allListsHaveTargetSeq) {
-                return;
-            }
-
+        if (activeSeq !== null) {
             const topSummaryBox = document.createElement("div");
             topSummaryBox.style.marginBottom = "14px";
             topSummaryBox.style.padding = "10px";
@@ -4823,22 +4847,31 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             topTitle.style.fontWeight = "bold";
             topTitle.style.color = "#2e7d32";
             topTitle.style.marginBottom = "6px";
-            topTitle.textContent = `Her Liste İçin ${targetSeq}. Sıra Numarası Bilgileri (En Üstte)`;
+            topTitle.textContent = `Her Liste İçin ${activeSeq}. Sıra Numarası Bilgileri (En Üstte)`;
             topSummaryBox.appendChild(topTitle);
 
             let anyFound = false;
             const collectedBlueRowNumbers = [];
-            groupedEntries.forEach(groupEntry => {
-                const idx = targetSeq - 1;
-                anyFound = true;
-                const targetItem = groupEntry.items[idx];
-                const grayRowNo = Number(targetItem.blueRowNumber);
-                if (Number.isFinite(grayRowNo)) {
-                    collectedBlueRowNumbers.push(grayRowNo);
+            groupedMatches.forEach(groupEntry => {
+                const idx = activeSeq - 1;
+                if (idx >= 0 && idx < groupEntry.items.length) {
+                    anyFound = true;
+                    const targetItem = groupEntry.items[idx];
+                    const grayRowNo = Number(targetItem.blueRowNumber);
+                    if (Number.isFinite(grayRowNo)) {
+                        collectedBlueRowNumbers.push(grayRowNo);
+                    }
+                    topSummaryBox.appendChild(
+                        createSingleBlueItemRow(targetItem, activeSeq, true)
+                    );
+                } else {
+                    const missingNote = document.createElement("div");
+                    missingNote.style.fontSize = "13px";
+                    missingNote.style.color = "#d32f2f";
+                    missingNote.style.marginTop = "6px";
+                    missingNote.textContent = `${groupEntry.groupName}: ${activeSeq}. sıra numarası bulunamadı (toplam ${groupEntry.items.length} kayıt var).`;
+                    topSummaryBox.appendChild(missingNote);
                 }
-                topSummaryBox.appendChild(
-                    createSingleBlueItemRow(targetItem, targetSeq, true)
-                );
             });
 
             if (collectedBlueRowNumbers.length > 0) {
@@ -4870,7 +4903,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                 const targetGrayRow = Math.trunc(grayAvgRaw);
                 let firstListTargetItem = null;
                 for (const groupEntry of groupedMatches.values()) {
-                    const idx = targetSeq - 1;
+                    const idx = activeSeq - 1;
                     if (idx >= 0 && idx < groupEntry.items.length) {
                         firstListTargetItem = groupEntry.items[idx];
                         break;
@@ -4988,11 +5021,11 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             if (anyFound || groupedMatches.size > 0) {
                 listResultsContainer.appendChild(topSummaryBox);
             }
-        }
+        });
 
-        if (targetSeq !== null) {
-            return;
-        }
+        renderMatchingSeqSummaryBox();
+
+        const pinnedSeqSet = new Set(seqListToRender);
 
         groupedMatches.forEach(groupEntry => {
             const groupHeader = document.createElement("div");
@@ -5005,12 +5038,53 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
             groupEntry.items.forEach((item, index) => {
                 const seqNo = index + 1;
+                if (pinnedSeqSet.has(seqNo)) {
+                    return;
+                }
                 listResultsContainer.appendChild(
                     createSingleBlueItemRow(item, seqNo, false)
                 );
             });
         });
     }
+
+    autoFillSeqBtn.addEventListener("click", () => {
+        const groupedEntriesList = Array.from(groupedMatches.values());
+        const maxGroupItemsCount = groupedEntriesList.reduce(
+            (maxLen, entry) => Math.max(maxLen, entry.items.length),
+            0
+        );
+        const matchingSeqs = [];
+        if (groupedEntriesList.length > 0 && maxGroupItemsCount > 0) {
+            for (let s = 1; s <= maxGroupItemsCount; s++) {
+                if (groupedEntriesList.every(entry => entry.items.length >= s)) {
+                    matchingSeqs.push(s);
+                }
+            }
+        }
+
+        if (matchingSeqs.length === 0) {
+            matchingSeqOutput.style.display = "block";
+            matchingSeqOutput.style.color = "#d32f2f";
+            matchingSeqOutput.style.borderColor = "#ef9a9a";
+            matchingSeqOutput.textContent =
+                "Tüm seçili listelerde eksiksiz eşleşen sıra numarası bulunamadı.";
+            return;
+        }
+
+        const formatted = matchingSeqs.join(", ");
+        seqInput.value = formatted;
+        singleBlueTargetSeqValue = formatted;
+        saveSingleBlueState();
+        renderGroupedSingleBlueItems();
+    });
+
+    clearSeqBtn.addEventListener("click", () => {
+        seqInput.value = "";
+        singleBlueTargetSeqValue = "";
+        saveSingleBlueState();
+        renderGroupedSingleBlueItems();
+    });
 
     seqInput.addEventListener("input", () => {
         singleBlueTargetSeqValue = seqInput.value;
