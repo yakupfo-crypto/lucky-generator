@@ -1300,7 +1300,7 @@ async function getAllGroups() {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB okuma transaction iptal edildi."));
+                fail(tx.error || new Error("DB okuma transaction iptal edildi."));
             };
         });
 
@@ -1361,7 +1361,7 @@ async function getGroupById(id) {
             };
 
             tx.onabort = () => {
-                fail(new Error("DB transaction iptal edildi."));
+                fail(tx.error || new Error("DB transaction iptal edildi."));
             };
         });
 
@@ -2493,9 +2493,7 @@ async function saveGroup() {
         ErrorHandler.report("Save Error",err);
 
         alert(
-            "Kayıt tamamlanamadı. Kolonlar korunmuştur; tekrar deneyebilirsiniz.
-
-" +
+            "Kayıt tamamlanamadı. Kolonlar korunmuştur; tekrar deneyebilirsiniz.\n\n" +
             (err?.message || "Bilinmeyen hata")
         );
 
@@ -4542,9 +4540,7 @@ async function confirmResult() {
 
         alert(
             (e?.message || "Sonuçlar kaydedilemedi.") +
-            "
-
-Panel kapatılmadı. Listeyi yeniden açarak güncel veriyi kontrol edin."
+            "\n\nPanel kapatılmadı. Listeyi yeniden açarak güncel veriyi kontrol edin."
         );
 
     } finally {
@@ -4899,13 +4895,13 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             fifthTopCountsBox.style.border = "1px solid #90caf9";
             fifthTopCountsBox.style.borderRadius = "6px";
             fifthTopCountsBox.style.fontSize = "13px";
-            fifthTopCountsBox.style.color = "#1565c0";
-            fifthTopCountsBox.style.fontWeight = "bold";
             fifthTopCountsBox.style.lineHeight = "1.6";
+            fifthTopCountsBox.style.color = "#1b5e20";
+            fifthTopCountsBox.style.fontWeight = "bold";
             fifthTopCountsBox.style.overflowWrap = "anywhere";
             fifthTopBox.appendChild(fifthTopCountsBox);
 
-            const fifthTopValueCounts = new Map();
+            const fifthTopNumberCounts = new Map();
 
             const fifthTopList = document.createElement("div");
             fifthTopList.style.display = "flex";
@@ -5100,11 +5096,6 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
                                     rowWrap.append(infoText, ballWrap);
                                     fifthResultBox.appendChild(rowWrap);
 
-                                    fifthTopValueCounts.set(
-                                        foundBallNumber,
-                                        (fifthTopValueCounts.get(foundBallNumber) || 0) + 1
-                                    );
-
                                     const plainNumItem = document.createElement("div");
                                     plainNumItem.style.display = "flex";
                                     plainNumItem.style.flexDirection = "column";
@@ -5127,6 +5118,7 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
 
                                     plainNumItem.append(plainGrayEl, plainValEl);
                                     fifthTopNumbersRow.appendChild(plainNumItem);
+                                    fifthTopNumberCounts.set(foundBallNumber, (fifthTopNumberCounts.get(foundBallNumber) || 0) + 1);
                                 }
                             }
                         }
@@ -5156,14 +5148,25 @@ function renderSingleBlueResultsElement(data, allGroupsList = []) {
             if (fifthTopNumbersRow.children.length === 0) {
                 fifthTopNumbersRow.style.display = "none";
             }
-            if (fifthTopValueCounts.size === 0) {
+            if (fifthTopNumberCounts.size === 0) {
                 fifthTopCountsBox.style.display = "none";
             } else {
-                const sortedCounts = Array.from(fifthTopValueCounts.entries())
+                const sortedCounts = Array.from(fifthTopNumberCounts.entries())
                     .sort((a, b) => (b[1] - a[1]) || (a[0] - b[0]));
-                fifthTopCountsBox.textContent =
-                    "Sayı Adetleri (En Fazladan Aza): " +
-                    sortedCounts.map(([num, cnt]) => `${num} (${cnt} adet)`).join(", ");
+                const summaryTitle = document.createElement("div");
+                summaryTitle.style.color = "#1565c0";
+                summaryTitle.style.marginBottom = "4px";
+                summaryTitle.textContent = "Sayı Adetleri (En Fazla Olandan En Aza):";
+                fifthTopCountsBox.appendChild(summaryTitle);
+
+                const summaryText = document.createElement("div");
+                summaryText.style.fontFamily = "monospace";
+                summaryText.style.fontSize = "13px";
+                summaryText.style.color = "#333";
+                summaryText.textContent = sortedCounts
+                    .map(([num, cnt]) => `${num}: ${cnt} adet`)
+                    .join(" | ");
+                fifthTopCountsBox.appendChild(summaryText);
             }
             if (fifthTopCount > 0) {
                 listResultsContainer.appendChild(fifthTopBox);
